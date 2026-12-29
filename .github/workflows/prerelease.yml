@@ -159,7 +159,8 @@ jobs:
     runs-on: ubuntu-latest
     environment: publish
     if: inputs.perform_publish
-    permissions: {}
+    permissions:
+      packages: write
     steps:
     - name: 'Harden Runner'
       uses: step-security/harden-runner@2729a7c62761011636927c1fdd6ae297c79cf96c # v2.24.1
@@ -180,7 +181,7 @@ jobs:
     - name: Publish NuGet packages to GitHub Packages
       shell: pwsh
       env:
-        NUGET_API_KEY: ${{ secrets.PUBLISH_PACKAGES_PAT }}
+        NUGET_API_KEY: ${{ secrets.GITHUB_TOKEN }}
         NUGET_SOURCE: https://nuget.pkg.github.com/blowdart/index.json
       run: &publish |
         $packages = @(Get-ChildItem -LiteralPath $env:OUTPUT_DIRECTORY -File -Filter *.nupkg)
