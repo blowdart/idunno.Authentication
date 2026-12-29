@@ -7,6 +7,9 @@ updates:
   cooldown:
     default-days: 7
   ignore:
+    # System.* packages track .NET major versions; only take minor and patch updates.
+    - dependency-name: "System.*"
+      update-types: ["version-update:semver-major"]
     - dependency-name: "Microsoft.AspNetCore.Authentication"
       update-types: ["version-update:semver-major", "version-update:semver-minor"]
     - dependency-name: "Microsoft.AspNetCore.WebUtilities"
