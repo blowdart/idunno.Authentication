@@ -10,7 +10,7 @@
 
 ### Fixed
 
-* Update the .NET Standard 2.0 Basic Authentication and Certificate Authentication packages to use `Microsoft.AspNetCore.WebUtilities` 2.3.14, which fixes the ASP.NET Core denial of service vulnerability [CVE-2026-118750](https://msrc.microsoft.com/update-guide/vulnerability/CVE-2026-118750).
+* Update the .NET Standard 2.0 Basic Authentication and Certificate Authentication packages to use `Microsoft.AspNetCore.WebUtilities` 2.3.15, which includes the fix for the ASP.NET Core denial of service vulnerability [CVE-2026-118750](https://msrc.microsoft.com/update-guide/vulnerability/CVE-2026-118750) (fixed in 2.3.14).
 
 ## 2.4.0 - 2024-08-09
 

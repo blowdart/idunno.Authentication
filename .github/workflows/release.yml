@@ -27,7 +27,7 @@ jobs:
       tag_object: ${{ steps.tag.outputs.tag_object }}
     steps:
     - name: Harden Runner
-      uses: step-security/harden-runner@aebdcf6156ab6691adf63218240e476564a1ed4c # v2.23.0
+      uses: step-security/harden-runner@2729a7c62761011636927c1fdd6ae297c79cf96c # v2.24.1
       with:
         egress-policy: audit
 
@@ -82,7 +82,7 @@ jobs:
 
     steps:
     - name: Harden Runner
-      uses: step-security/harden-runner@aebdcf6156ab6691adf63218240e476564a1ed4c # v2.23.0
+      uses: step-security/harden-runner@2729a7c62761011636927c1fdd6ae297c79cf96c # v2.24.1
       with:
         egress-policy: audit
 
@@ -109,7 +109,7 @@ jobs:
         path: ${{ env.UNSIGNED_DIRECTORY }}
 
     - name: Authenticate to Azure
-      uses: azure/login@a641126d1b8aa4d1fa005f4f92df94a3a4c4c906 # 3.1.0
+      uses: azure/login@dd104cccd42cbd608de2c6d3d0c5822097a29b4e # v3.1.1
       with:
         client-id: ${{ secrets.AZURE_CLIENT_ID }}
         tenant-id: ${{ secrets.AZURE_TENANT_ID }}
@@ -169,7 +169,7 @@ jobs:
       id-token: write
     steps:
     - name: 'Harden Runner'
-      uses: step-security/harden-runner@aebdcf6156ab6691adf63218240e476564a1ed4c # v2.23.0
+      uses: step-security/harden-runner@2729a7c62761011636927c1fdd6ae297c79cf96c # v2.24.1
       with:
         egress-policy: audit
 
@@ -197,7 +197,7 @@ jobs:
         fi
 
     - name: Authenticate to nuget
-      uses: NuGet/login@8d196754b4036150537f80ac539e15c2f1028841 # v1.0.0
+      uses: NuGet/login@8d196754b4036150537f80ac539e15c2f1028841 # v1.2.0
       id: nugetlogin
       with:
         user: ${{ secrets.NUGET_USERNAME }}
@@ -223,7 +223,7 @@ jobs:
       contents: write
     steps:
     - name: Harden Runner
-      uses: step-security/harden-runner@aebdcf6156ab6691adf63218240e476564a1ed4c # v2.23.0
+      uses: step-security/harden-runner@2729a7c62761011636927c1fdd6ae297c79cf96c # v2.24.1
       with:
         egress-policy: audit
 
