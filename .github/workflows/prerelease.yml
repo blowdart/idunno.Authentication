@@ -1,4 +1,5 @@
-name: Pre-release Build, Test, Sign, Publish
+# CoherenceChecks.cs selects its prerelease rules from this name.
+name: Prerelease
 on:
   workflow_dispatch:
     inputs:
@@ -24,7 +25,30 @@ permissions:
   contents: read
 
 jobs:
+  coherency:
+    name: Check coherency
+    runs-on: ubuntu-latest
+    steps:
+    - name: Harden Runner
+      uses: step-security/harden-runner@2729a7c62761011636927c1fdd6ae297c79cf96c # v2.24.1
+      with:
+        egress-policy: audit
+
+    - name: Checkout repository
+      uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      with:
+        persist-credentials: false
+
+    - name: Setup .NET SDK
+      uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+      with:
+        global-json-file: global.json
+
+    - name: Check coherence
+      run: dotnet run .build/CoherenceChecks.cs
+
   build:
+    needs: coherency
     uses: ./.github/workflows/reusable-build-test-pack.yml
     with:
       public_release: false

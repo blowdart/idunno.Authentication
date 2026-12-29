@@ -49,15 +49,17 @@ CI runs the .NET 10 test binaries on both .NET 10 and .NET 11. On Windows, run `
 
 ## Release workflows
 
-Release and Pre-release share the build, test, and pack workflow. Pre-release is dispatched from a branch, uses Azure Artifact Signing, and can publish to GitHub Packages and MyGet. Publishing is off by default and requires signing. For a build-only run, turn off both options.
+Release and Prerelease share the build, test, and pack workflow. Both start with a coherency job that runs `dotnet run .build/CoherenceChecks.cs`, which reads `GITHUB_REF`, `GITHUB_REF_TYPE`, and `GITHUB_WORKFLOW`. To run it locally, pass them as options, for example `dotnet run .build/CoherenceChecks.cs -- --github-ref=refs/heads/version/v3.0.0 --github-ref-type=branch --github-workflow=prerelease`.
+
+Prerelease is dispatched from a `version/vX.Y.Z` branch whose `version.json` is `X.Y.Z-prerelease`, and the changelog must have an `## X.Y.Z` heading. It uses Azure Artifact Signing and can publish to GitHub Packages and MyGet. Publishing is off by default and requires signing. For a build-only run, turn off both options.
 
 For a production release:
 
-1. Make sure `version.json` and the [changelog](../CHANGELOG.md) agree. Replace `Unreleased` with the release date in the `## X.Y.Z - YYYY-MM-DD` heading. The GitHub release notes come from the text below that heading, up to the next version heading.
-2. After those changes are on the default branch, push an annotated `vX.Y.Z` tag signed with an SSH key in [`.ssh-allowed-signers`](../.ssh-allowed-signers). The workflow checks the signature against the allowlist on the default branch and requires the tagged commit to be on that branch. A lightweight or unsigned tag is not accepted.
-3. Approve the `release` and `publish` deployments. The workflow signs with Azure Key Vault, publishes to NuGet.org using trusted publishing, then creates the GitHub release using the verified tag and attaches the signed packages and SBOMs.
+1. Make sure `version.json` has the release version `X.Y.Z` and that the [changelog](../CHANGELOG.md) heading is `## X.Y.Z - YYYY-MM-DD`. The GitHub release notes come from the text below that heading, up to the next version heading. Any `PublicAPI.Unshipped.txt` entries fail the release.
+2. Push a `vX.Y.Z` tag signed with an SSH key in [`.ssh-allowed-signers`](../.ssh-allowed-signers). The coherency job validates the tag signature with [tag-validate-action](https://github.com/lfreleng-actions/tag-validate-action), then checks that the tag matches `version.json` and the changelog.
+3. Approve the `release` and `publish` deployments. The workflow signs with Azure Key Vault, publishes to NuGet.org using trusted publishing, then creates the GitHub release from the tag and attaches the signed packages and SBOMs.
 
-Before pushing the first release tag, add a **tag** deployment rule for `v*.*.*` to both the `release` and `publish` environments and keep required reviewers enabled. Keep the existing branch rule for prerelease publishing. Protect `v*.*.*` tags with a repository ruleset that restricts creation to release maintainers and blocks updates and deletions. The tag-push workflow runs from the tagged revision, so signer verification in the workflow does not replace these repository protections.
+Before pushing the first release tag, add a **tag** deployment rule for `v*.*.*` to both the `release` and `publish` environments and keep required reviewers enabled. The `prerelease` and `publish` environments need a branch rule for `version/v*` for prerelease runs. Protect `v*.*.*` tags with a repository ruleset that restricts creation to release maintainers and blocks updates and deletions. The tag-push workflow runs from the tagged revision, so signer verification in the workflow does not replace these repository protections.
 
 Release and prerelease packages contain validated CycloneDX 1.6 and SPDX 2.3 SBOMs at `sbom/<tfm>/`, alongside the existing package-wide SPDX 2.2 manifest under `_manifest/`. Signing verifies the NuGet signatures, then attests the signed packages, their extracted library DLLs, and JSON SBOM sidecars. Use `gh attestation verify <file> --repo blowdart/idunno.Authentication` to verify a downloaded asset or a DLL extracted from a signed release package.
 

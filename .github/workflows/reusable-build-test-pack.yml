@@ -59,10 +59,6 @@ jobs:
       with:
         global-json-file: global.json
 
-    - name: Check prerelease coherence
-      if: '!inputs.public_release'
-      run: dotnet run .build/CoherenceChecks.cs -- prerelease
-
     - name: Build
       env:
         PUBLIC_RELEASE: ${{ inputs.public_release }}

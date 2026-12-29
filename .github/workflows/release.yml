@@ -19,44 +19,42 @@ permissions:
   contents: read
 
 jobs:
-  coherence:
-    name: Verify release tag and coherence
+  coherency:
+    name: Check coherency
     if: github.event.created && !github.event.deleted
     runs-on: ubuntu-latest
-    outputs:
-      tag_object: ${{ steps.tag.outputs.tag_object }}
     steps:
     - name: Harden Runner
       uses: step-security/harden-runner@2729a7c62761011636927c1fdd6ae297c79cf96c # v2.24.1
       with:
         egress-policy: audit
 
-    - name: Checkout tagged commit and default branch history
+    - name: Checkout repository
       uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       with:
-        fetch-depth: 0
+        fetch-depth: 0 # avoid shallow clone so tag validation can do its work.
         persist-credentials: false
 
-    - name: Verify annotated tag signature
-      id: tag
-      shell: pwsh
-      env:
-        DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
-        PUSH_SHA: ${{ github.event.after }}
-      run: |
-        ./.build/Verify-ReleaseTag.ps1 -Ref $env:GITHUB_REF -ExpectedSha $env:PUSH_SHA `
-          -DefaultBranch $env:DEFAULT_BRANCH >> $env:GITHUB_OUTPUT
+    # Verifies the tag's SSH signature against .ssh-allowed-signers.
+    - name: Validate pushed tag
+      uses: lfreleng-actions/tag-validate-action@0f6cfc3bec38914de7d84e740fe89eac76a3ab97 # v1.4.0
+      with:
+        require_type: semver
+        require_signed: ssh
+        require_owner: blowdart
+        reject_development: true
+        token: ${{ secrets.GITHUB_TOKEN }}
 
     - name: Setup .NET SDK
       uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
       with:
         global-json-file: global.json
 
-    - name: Check tag, package version, and changelog
-      run: dotnet run .build/CoherenceChecks.cs -- release
+    - name: Check coherence
+      run: dotnet run .build/CoherenceChecks.cs
 
   build:
-    needs: coherence
+    needs: coherency
     uses: ./.github/workflows/reusable-build-test-pack.yml
     with:
       public_release: true
@@ -161,7 +159,7 @@ jobs:
 
   publish:
     name: Publish
-    needs: [coherence, sign]
+    needs: sign
     runs-on: ubuntu-latest
     environment: publish
     permissions:
@@ -184,18 +182,6 @@ jobs:
         name: signed-artifacts
         path: ${{ env.OUTPUT_DIRECTORY }}
 
-    - name: Confirm the verified tag has not changed
-      env:
-        GH_TOKEN: ${{ github.token }}
-        GH_REPO: ${{ github.repository }}
-        TAG_OBJECT: ${{ needs.coherence.outputs.tag_object }}
-      run: &verify-tag |
-        actual="$(gh api "repos/$GH_REPO/git/ref/tags/$GITHUB_REF_NAME" --jq .object.sha)"
-        if [[ -z "$TAG_OBJECT" || "$actual" != "$TAG_OBJECT" ]]; then
-          echo "::error::The release tag no longer matches the verified tag object."
-          exit 1
-        fi
-
     - name: Authenticate to nuget
       uses: NuGet/login@8d196754b4036150537f80ac539e15c2f1028841 # v1.2.0
       id: nugetlogin
@@ -216,7 +202,7 @@ jobs:
 
   create-release:
     name: Create GitHub release
-    needs: [coherence, publish]
+    needs: publish
     runs-on: ubuntu-latest
     environment: publish
     permissions:
@@ -232,13 +218,6 @@ jobs:
       with:
         name: signed-artifacts
         path: ${{ env.OUTPUT_DIRECTORY }}
-
-    - name: Confirm the verified tag has not changed
-      env:
-        GH_TOKEN: ${{ github.token }}
-        GH_REPO: ${{ github.repository }}
-        TAG_OBJECT: ${{ needs.coherence.outputs.tag_object }}
-      run: *verify-tag
 
     - name: Publish release notes, packages, and SBOMs
       working-directory: ${{ env.OUTPUT_DIRECTORY }}
