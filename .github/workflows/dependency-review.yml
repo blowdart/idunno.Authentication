@@ -25,4 +25,6 @@ jobs:
       - name: 'Dependency Review'
         uses: actions/dependency-review-action@a1d282b36b6f3519aa1f3fc636f609c47dddb294 # v5.0.0
         with:
-          allow-licenses: Apache-2.0, MIT, BSD-3-Clause, CC-BY-SA-4.0
+          allow-licenses: Apache-2.0, MIT, BSD-2-Clause, BSD-2-Clause-Views, BSD-3-Clause, CC0-1.0, CC-BY-SA-4.0
+          # Both are Apache-2.0, but the dependency graph misreports their licenses.
+          allow-dependencies-licenses: pkg:pypi/spdx-tools, pkg:nuget/Microsoft.AspNetCore.Authentication
