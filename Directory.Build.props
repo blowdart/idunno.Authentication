@@ -11,6 +11,7 @@
         <SignAssembly>true</SignAssembly>
         <PublicSign Condition="'$(OS)' != 'Windows_NT'">true</PublicSign>
         <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+        <LangVersion>13.0</LangVersion>
 
         <Company>idunno.org</Company>
         <Authors>Barry Dorrans</Authors>

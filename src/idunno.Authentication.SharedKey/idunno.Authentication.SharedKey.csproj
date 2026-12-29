@@ -3,7 +3,6 @@
     <PropertyGroup>
         <Description>ASP.NET Core middleware that enables an application to support a type of shared key authentication.</Description>
         <PackageTags>aspnetcore;authentication;security</PackageTags>
-        <Nullable>enable</Nullable>
         <Configurations>Debug;Release;CodeQL</Configurations>
         <TargetFrameworks>net6.0;net8.0;net9.0;net10.0</TargetFrameworks>
     </PropertyGroup>
@@ -17,7 +16,7 @@
     </ItemGroup>
 
     <Choose>
-        <When Condition=" '$(Configuration)'=='Debug' ">
+        <When Condition="'$(Configuration)' != 'CodeQL'">
             <ItemGroup>
                 <AssemblyAttribute Include="System.Runtime.CompilerServices.InternalsVisibleTo">
                     <_Parameter1>

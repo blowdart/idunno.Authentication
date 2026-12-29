@@ -30,7 +30,7 @@ namespace idunno.Authentication.SharedKey.Test
                 var httpRequestMessage = new HttpRequestMessage(HttpMethod.Get, "https://localhost");
                 {
                     httpRequestMessage.Content = new StringContent("body");
-                    await httpClient.SendAsync(httpRequestMessage);
+                    await httpClient.SendAsync(httpRequestMessage, TestContext.Current.CancellationToken);
                 };
             }
 
@@ -57,7 +57,7 @@ namespace idunno.Authentication.SharedKey.Test
                 var httpRequestMessage = new HttpRequestMessage(HttpMethod.Get, "https://localhost");
                 {
                     httpRequestMessage.Content = new StringContent("body");
-                    await httpClient.SendAsync(httpRequestMessage);
+                    await httpClient.SendAsync(httpRequestMessage, TestContext.Current.CancellationToken);
                 };
             }
 
@@ -83,7 +83,7 @@ namespace idunno.Authentication.SharedKey.Test
                 {
                     httpRequestMessage.Headers.Date = dateHeader;
                     httpRequestMessage.Content = new StringContent("body");
-                    await httpClient.SendAsync(httpRequestMessage);
+                    await httpClient.SendAsync(httpRequestMessage, TestContext.Current.CancellationToken);
                 };
             }
 
@@ -106,7 +106,7 @@ namespace idunno.Authentication.SharedKey.Test
                 var httpRequestMessage = new HttpRequestMessage(HttpMethod.Get, "https://localhost");
                 {
                     httpRequestMessage.Content = new StringContent("body");
-                    await httpClient.SendAsync(httpRequestMessage);
+                    await httpClient.SendAsync(httpRequestMessage, TestContext.Current.CancellationToken);
                 }
                 ;
             }
@@ -139,7 +139,7 @@ namespace idunno.Authentication.SharedKey.Test
                 {
                     httpRequestMessage.Headers.TransferEncodingChunked = true;
                     httpRequestMessage.Content = new StringContent("body");
-                    await httpClient.SendAsync(httpRequestMessage);
+                    await httpClient.SendAsync(httpRequestMessage, TestContext.Current.CancellationToken);
                 };
             }
 
@@ -166,7 +166,7 @@ namespace idunno.Authentication.SharedKey.Test
             {
                 var httpRequestMessage = new HttpRequestMessage(HttpMethod.Get, "https://localhost");
                 {
-                    await httpClient.SendAsync(httpRequestMessage);
+                    await httpClient.SendAsync(httpRequestMessage, TestContext.Current.CancellationToken);
                 };
             }
 
@@ -192,7 +192,7 @@ namespace idunno.Authentication.SharedKey.Test
                 var httpRequestMessage = new HttpRequestMessage(HttpMethod.Get, "https://localhost");
                 {
                     httpRequestMessage.Content = new StringContent("body");
-                    await httpClient.SendAsync(httpRequestMessage);
+                    await httpClient.SendAsync(httpRequestMessage, TestContext.Current.CancellationToken);
                 };
             }
 

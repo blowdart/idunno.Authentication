@@ -46,7 +46,7 @@ namespace idunno.Authentication.SharedKey.Test
         {
             using var host = await CreateHost(o => { });
             using var server = host.GetTestServer();
-            var response = await server.CreateClient().GetAsync("https://localhost/");
+            var response = await server.CreateClient().GetAsync("https://localhost/", TestContext.Current.CancellationToken);
             Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
         }
 
@@ -57,7 +57,7 @@ namespace idunno.Authentication.SharedKey.Test
             using var server = host.GetTestServer();
             using var httpClient = server.CreateClient();
             httpClient.DefaultRequestHeaders.Authorization = new System.Net.Http.Headers.AuthenticationHeaderValue("bogus", "bogus");
-            var response = await httpClient.GetAsync("https://localhost/");
+            var response = await httpClient.GetAsync("https://localhost/", TestContext.Current.CancellationToken);
             Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
         }
 
@@ -68,7 +68,7 @@ namespace idunno.Authentication.SharedKey.Test
             using var server = host.GetTestServer();
             using var httpClient = server.CreateClient();
             httpClient.DefaultRequestHeaders.Add(AuthenticationHeaderName, value: null);
-            var response = await httpClient.GetAsync("https://localhost/");
+            var response = await httpClient.GetAsync("https://localhost/", TestContext.Current.CancellationToken);
             Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
         }
 
@@ -79,7 +79,7 @@ namespace idunno.Authentication.SharedKey.Test
             using var server = host.GetTestServer();
             using var httpClient = server.CreateClient();
             httpClient.DefaultRequestHeaders.Authorization = new System.Net.Http.Headers.AuthenticationHeaderValue(SharedKeyAuthenticateSchemeName, null);
-            var response = await httpClient.GetAsync("https://localhost/");
+            var response = await httpClient.GetAsync("https://localhost/", TestContext.Current.CancellationToken);
             Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode); ;
         }
 
@@ -109,7 +109,7 @@ namespace idunno.Authentication.SharedKey.Test
             using var httpClient = server.CreateClient();
             httpClient.DefaultRequestHeaders.Authorization = new System.Net.Http.Headers.AuthenticationHeaderValue(SharedKeyAuthenticateSchemeName, knownKeyId + ":");
 
-            var response = await httpClient.GetAsync("https://localhost/");
+            var response = await httpClient.GetAsync("https://localhost/", TestContext.Current.CancellationToken);
             Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
         }
 
@@ -139,7 +139,7 @@ namespace idunno.Authentication.SharedKey.Test
             using var httpClient = server.CreateClient();
             httpClient.DefaultRequestHeaders.Authorization = new System.Net.Http.Headers.AuthenticationHeaderValue(SharedKeyAuthenticateSchemeName, knownKeyId + ": XXX");
 
-            var response = await httpClient.GetAsync("https://localhost/");
+            var response = await httpClient.GetAsync("https://localhost/", TestContext.Current.CancellationToken);
             Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
         }
 
@@ -169,7 +169,7 @@ namespace idunno.Authentication.SharedKey.Test
             using var httpClient = server.CreateClient();
             httpClient.DefaultRequestHeaders.Authorization = new System.Net.Http.Headers.AuthenticationHeaderValue(SharedKeyAuthenticateSchemeName, knownKeyId);
 
-            var response = await httpClient.GetAsync("https://localhost/");
+            var response = await httpClient.GetAsync("https://localhost/", TestContext.Current.CancellationToken);
             Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
         }
 
@@ -221,7 +221,7 @@ namespace idunno.Authentication.SharedKey.Test
             };
             using var httpClient = new HttpClient(clientHandlerPipeline) { BaseAddress = server.BaseAddress };
 
-            var response = await httpClient.GetAsync("https://localhost/");
+            var response = await httpClient.GetAsync("https://localhost/", TestContext.Current.CancellationToken);
             Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         }
 
@@ -282,7 +282,7 @@ namespace idunno.Authentication.SharedKey.Test
             var httpRequestMessage = new HttpRequestMessage(HttpMethod.Get, "https://localhost");
             {
                 httpRequestMessage.Content = new StringContent("body");
-                response = await httpClient.SendAsync(httpRequestMessage);
+                response = await httpClient.SendAsync(httpRequestMessage, TestContext.Current.CancellationToken);
             };
 
             Assert.Equal(HttpStatusCode.OK, response.StatusCode);
@@ -292,7 +292,7 @@ namespace idunno.Authentication.SharedKey.Test
                 response.Content.Headers.ContentType != null &&
                 response.Content.Headers.ContentType.MediaType == "text/xml")
             {
-                var responseContent = await response.Content.ReadAsStringAsync();
+                var responseContent = await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken);
                 responseAsXml = XElement.Parse(responseContent);
             }
 
@@ -369,7 +369,7 @@ namespace idunno.Authentication.SharedKey.Test
             var httpRequestMessage = new HttpRequestMessage(HttpMethod.Get, "https://localhost");
             {
                 httpRequestMessage.Content = new StringContent("body");
-                response = await httpClient.SendAsync(httpRequestMessage);
+                response = await httpClient.SendAsync(httpRequestMessage, TestContext.Current.CancellationToken);
             };
 
             Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
@@ -440,7 +440,7 @@ namespace idunno.Authentication.SharedKey.Test
             var httpRequestMessage = new HttpRequestMessage(HttpMethod.Get, "https://localhost");
             {
                 httpRequestMessage.Content = new StringContent("body");
-                response = await httpClient.SendAsync(httpRequestMessage);
+                response = await httpClient.SendAsync(httpRequestMessage, TestContext.Current.CancellationToken);
             };
 
             Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
@@ -512,7 +512,7 @@ namespace idunno.Authentication.SharedKey.Test
             var httpRequestMessage = new HttpRequestMessage(HttpMethod.Get, "https://localhost");
             {
                 httpRequestMessage.Content = new StringContent("body");
-                response = await httpClient.SendAsync(httpRequestMessage);
+                response = await httpClient.SendAsync(httpRequestMessage, TestContext.Current.CancellationToken);
             };
 
             Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
@@ -585,7 +585,7 @@ namespace idunno.Authentication.SharedKey.Test
             var httpRequestMessage = new HttpRequestMessage(HttpMethod.Get, "https://localhost");
             {
                 httpRequestMessage.Content = new StringContent("body");
-                response = await httpClient.SendAsync(httpRequestMessage);
+                response = await httpClient.SendAsync(httpRequestMessage, TestContext.Current.CancellationToken);
             };
 
             Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
@@ -658,7 +658,7 @@ namespace idunno.Authentication.SharedKey.Test
             var httpRequestMessage = new HttpRequestMessage(HttpMethod.Get, "https://localhost");
             {
                 httpRequestMessage.Content = new StringContent("body");
-                response = await httpClient.SendAsync(httpRequestMessage);
+                response = await httpClient.SendAsync(httpRequestMessage, TestContext.Current.CancellationToken);
             };
 
             Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
@@ -732,7 +732,7 @@ namespace idunno.Authentication.SharedKey.Test
             var httpRequestMessage = new HttpRequestMessage(HttpMethod.Get, "https://localhost");
             {
                 httpRequestMessage.Content = new StringContent("body");
-                response = await httpClient.SendAsync(httpRequestMessage);
+                response = await httpClient.SendAsync(httpRequestMessage, TestContext.Current.CancellationToken);
             };
 
             Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
@@ -819,7 +819,7 @@ namespace idunno.Authentication.SharedKey.Test
             var httpRequestMessage = new HttpRequestMessage(HttpMethod.Get, "https://localhost");
             {
                 httpRequestMessage.Content = new StringContent("body");
-                response = await httpClient.SendAsync(httpRequestMessage);
+                response = await httpClient.SendAsync(httpRequestMessage, TestContext.Current.CancellationToken);
             };
 
             Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
@@ -894,7 +894,7 @@ namespace idunno.Authentication.SharedKey.Test
             var httpRequestMessage = new HttpRequestMessage(HttpMethod.Get, "https://localhost");
             {
                 httpRequestMessage.Content = new StringContent("body");
-                response = await httpClient.SendAsync(httpRequestMessage);
+                response = await httpClient.SendAsync(httpRequestMessage, TestContext.Current.CancellationToken);
             };
 
             Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
@@ -972,7 +972,7 @@ namespace idunno.Authentication.SharedKey.Test
             var httpRequestMessage = new HttpRequestMessage(HttpMethod.Get, "https://localhost");
             {
                 httpRequestMessage.Content = new StringContent("body");
-                response = await httpClient.SendAsync(httpRequestMessage);
+                response = await httpClient.SendAsync(httpRequestMessage, TestContext.Current.CancellationToken);
             };
 
             Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
@@ -1050,7 +1050,7 @@ namespace idunno.Authentication.SharedKey.Test
             var httpRequestMessage = new HttpRequestMessage(HttpMethod.Get, "https://localhost");
             {
                 httpRequestMessage.Content = new StringContent("body");
-                response = await httpClient.SendAsync(httpRequestMessage);
+                response = await httpClient.SendAsync(httpRequestMessage, TestContext.Current.CancellationToken);
             };
 
             Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
@@ -1078,7 +1078,7 @@ namespace idunno.Authentication.SharedKey.Test
             };
             using var httpClient = new HttpClient(clientHandlerPipeline) { BaseAddress = server.BaseAddress };
 
-            var response = await httpClient.GetAsync("https://localhost/");
+            var response = await httpClient.GetAsync("https://localhost/", TestContext.Current.CancellationToken);
             Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
         }
 
@@ -1104,7 +1104,7 @@ namespace idunno.Authentication.SharedKey.Test
             };
             using var httpClient = new HttpClient(clientHandlerPipeline) { BaseAddress = server.BaseAddress };
 
-            var response = await httpClient.GetAsync("https://localhost/");
+            var response = await httpClient.GetAsync("https://localhost/", TestContext.Current.CancellationToken);
             Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
         }
 
@@ -1155,7 +1155,7 @@ namespace idunno.Authentication.SharedKey.Test
                 BaseAddress = server.BaseAddress
             };
 
-            var response = await httpClient.GetAsync("https://localhost/");
+            var response = await httpClient.GetAsync("https://localhost/", TestContext.Current.CancellationToken);
             Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
         }
 
@@ -1205,7 +1205,7 @@ namespace idunno.Authentication.SharedKey.Test
                 BaseAddress = server.BaseAddress
             };
 
-            var response = await httpClient.GetAsync("https://localhost/");
+            var response = await httpClient.GetAsync("https://localhost/", TestContext.Current.CancellationToken);
             Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
         }
 
@@ -1255,7 +1255,7 @@ namespace idunno.Authentication.SharedKey.Test
                 BaseAddress = server.BaseAddress
             };
 
-            var response = await httpClient.GetAsync("https://localhost/");
+            var response = await httpClient.GetAsync("https://localhost/", TestContext.Current.CancellationToken);
             Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
         }
 
@@ -1307,7 +1307,7 @@ namespace idunno.Authentication.SharedKey.Test
             };
             using var httpClient = new HttpClient(clientHandlerPipeline) { BaseAddress = server.BaseAddress };
 
-            var response = await httpClient.GetAsync("https://localhost/");
+            var response = await httpClient.GetAsync("https://localhost/", TestContext.Current.CancellationToken);
             Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
         }
 
@@ -1360,7 +1360,7 @@ namespace idunno.Authentication.SharedKey.Test
             };
             using var httpClient = new HttpClient(clientHandlerPipeline) { BaseAddress = server.BaseAddress };
 
-            var response = await httpClient.GetAsync("https://localhost/");
+            var response = await httpClient.GetAsync("https://localhost/", TestContext.Current.CancellationToken);
             Assert.Equal(HttpStatusCode.OK, response.StatusCode);
 
             Assert.NotNull(response.Content);
@@ -1368,7 +1368,7 @@ namespace idunno.Authentication.SharedKey.Test
             Assert.NotNull(response.Content.Headers.ContentType);
 
             Assert.Equal("text/xml", response.Content.Headers.ContentType.MediaType);
-            var responseBody = await response.Content.ReadAsStringAsync();
+            var responseBody = await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken);
             Assert.NotNull(responseBody);
 
             var responseElement = XElement.Parse(responseBody);
@@ -1443,7 +1443,7 @@ namespace idunno.Authentication.SharedKey.Test
             };
             using var httpClient = new HttpClient(clientHandlerPipeline) { BaseAddress = server.BaseAddress };
 
-            var response = await httpClient.GetAsync("https://localhost/");
+            var response = await httpClient.GetAsync("https://localhost/", TestContext.Current.CancellationToken);
             Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
             Assert.True(authenticationFailedCalled);
             Assert.NotNull(exceptionRaised);
@@ -1510,7 +1510,7 @@ namespace idunno.Authentication.SharedKey.Test
             };
             using var httpClient = new HttpClient(clientHandlerPipeline) { BaseAddress = server.BaseAddress };
 
-            var response = await httpClient.GetAsync("https://localhost/");
+            var response = await httpClient.GetAsync("https://localhost/", TestContext.Current.CancellationToken);
             Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
             Assert.True(authenticationFailedCalled);
             Assert.NotNull(exceptionRaised);

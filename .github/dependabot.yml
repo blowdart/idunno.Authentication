@@ -8,26 +8,40 @@ updates:
     default-days: 7
   ignore:
     - dependency-name: "Microsoft.AspNetCore.Authentication"
-      update-types: ["version-update:semver-major"]
-    - dependency-name: "Microsoft.AspNetCore.Http.Abstractions"
-      update-types: ["version-update:semver-major"]
+      update-types: ["version-update:semver-major", "version-update:semver-minor"]
+    - dependency-name: "Microsoft.AspNetCore.WebUtilities"
+      update-types: ["version-update:semver-major", "version-update:semver-minor"]
     - dependency-name: "Microsoft.AspNetCore.TestHost"
       update-types: ["version-update:semver-major"]
     - dependency-name: "Microsoft.Extensions.Options.ConfigurationExtensions"
-      update-types: ["version-update:semver-major"]
+      update-types: ["version-update:semver-major", "version-update:semver-minor"]
   groups:
-    TestSdk:
+    TestPlatform:
       patterns:
-        - Microsoft.NET.Test.Sdk
-        - Microsoft.CodeCoverage
-    Xunit:
+        - xunit.v3.mtp-v2
+        - Microsoft.Testing.Extensions.*
+
+- package-ecosystem: npm
+  directory: "/.build"
+  schedule:
+    interval: daily
+  cooldown:
+    default-days: 7
+  groups:
+    SbomValidation:
       patterns:
-        - xunit.v3
-        - xunit.runner.visualstudio
-    IdentityJwt:
+        - "*"
+
+- package-ecosystem: pip
+  directory: "/.build"
+  schedule:
+    interval: daily
+  cooldown:
+    default-days: 7
+  groups:
+    SpdxValidation:
       patterns:
-        - System.IdentityModel.Tokens.Jwt
-        - Microsoft.IdentityModel.JsonWebTokens
+        - "*"
 
 - package-ecosystem: "github-actions"
   directory: "/"
