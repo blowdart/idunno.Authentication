@@ -49,7 +49,7 @@ jobs:
 
   build:
     needs: coherency
-    uses: ./.github/workflows/reusable-build-test-pack.yml
+    uses: $/.github/workflows/reusable-build-test-pack.yml
     with:
       public_release: false
       perform_sign: ${{ inputs.perform_sign }}
