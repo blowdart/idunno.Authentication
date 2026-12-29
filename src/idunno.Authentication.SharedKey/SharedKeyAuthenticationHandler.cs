@@ -90,7 +90,11 @@ namespace idunno.Authentication.SharedKey
                 return AuthenticateResult.Fail(invalidDate);
             }
 
-            var currentDateTime = DateTime.UtcNow;
+#if NET8_0_OR_GREATER
+            var currentDateTime = TimeProvider.GetUtcNow().UtcDateTime;
+#else
+            var currentDateTime = Clock.UtcNow.UtcDateTime;
+#endif
             var requestDateTime = dateHeader.ToUniversalTime();
             var minimumAcceptableRequestDate = currentDateTime.Subtract(Options.MaximumMessageValidity);
             var maximumAcceptableRequestDate = currentDateTime.Add(Options.MaximumMessageValidity);
@@ -135,17 +139,16 @@ namespace idunno.Authentication.SharedKey
                     return AuthenticateResult.Fail(missingSignature);
                 }
 
-                byte[] providedSignature;
-                try
-                {
-                    providedSignature = Convert.FromBase64String(encodedSignature);
-                }
-                catch (Exception ex)
+                // Avoid throwing for malformed signatures, which can be sent at volume by unauthenticated clients.
+                byte[] signatureBuffer = new byte[encodedSignature.Length * 3 / 4];
+                if (!Convert.TryFromBase64String(encodedSignature, signatureBuffer, out int signatureLength))
                 {
                     const string failedToDecodeSignature = "Cannot build signature from decoded base64 value";
-                    Logger.LogInformation(message: failedToDecodeSignature, exception: ex);
-                    return AuthenticateResult.Fail(ex);
+                    Logger.LogInformation(failedToDecodeSignature);
+                    return AuthenticateResult.Fail(new FormatException(failedToDecodeSignature));
                 }
+
+                byte[] providedSignature = signatureBuffer[..signatureLength];
 
                 // Check that when have request content we also have an matching MD5 header.
                 if (Request.Headers.ContentLength != null && Request.Headers.ContentLength != 0)
@@ -174,25 +177,19 @@ namespace idunno.Authentication.SharedKey
                         }
                         Request.Body.Position = currentPosition;
 
-#if NET5_0_OR_GREATER
-                        var calculatedContentHash = MD5.HashData(new UTF8Encoding(false).GetBytes(body));
-#else
-                        using var md5 = MD5.Create();
-                        var calculatedContentHash = md5.ComputeHash(new UTF8Encoding(false).GetBytes(body));
-#endif
+                        var calculatedContentHash = MD5.HashData(Encoding.UTF8.GetBytes(body));
 
-                        byte[] providedContentHash;
-                        try
+                        // Null check enforced by the outer if statement.
+                        string encodedContentHash = Request.Headers[HeaderNames.ContentMD5]!;
+                        byte[] contentHashBuffer = new byte[encodedContentHash.Length * 3 / 4];
+                        if (!Convert.TryFromBase64String(encodedContentHash, contentHashBuffer, out int contentHashLength))
                         {
-                            // Null check enforced by the outer if statement.
-                            providedContentHash = Convert.FromBase64String(Request.Headers[HeaderNames.ContentMD5]!);
+                            const string failedToDecodeContentHash = "Cannot decode Content-MD5 header.";
+                            Logger.LogInformation(failedToDecodeContentHash);
+                            return AuthenticateResult.Fail(new FormatException(failedToDecodeContentHash));
                         }
-                        catch (Exception ex)
-                        {
-                            const string failedToDecodeSignature = "Cannot decode Content-MD5 header.";
-                            Logger.LogInformation(message: failedToDecodeSignature, exception: ex);
-                            return AuthenticateResult.Fail(ex);
-                        }
+
+                        byte[] providedContentHash = contentHashBuffer[..contentHashLength];
 
                         if (!CryptographicOperations.FixedTimeEquals(calculatedContentHash, providedContentHash))
                         {

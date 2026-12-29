@@ -20,9 +20,9 @@ namespace idunno.Authentication.Basic
     {
         private const string _Scheme = "Basic";
 
-        private readonly UTF8Encoding _utf8ValidatingEncoding = new (false, true);
+        private static readonly UTF8Encoding Utf8ValidatingEncoding = new (false, true);
 
-        private readonly Encoding _iso88591ValidatingEncoding = Encoding.GetEncoding("ISO-8859-1",new EncoderExceptionFallback(), new DecoderExceptionFallback());
+        private static readonly Encoding Iso88591ValidatingEncoding = Encoding.GetEncoding("ISO-8859-1", new EncoderExceptionFallback(), new DecoderExceptionFallback());
 
 #if NET8_0_OR_GREATER
         public BasicAuthenticationHandler(
@@ -97,10 +97,22 @@ namespace idunno.Authentication.Basic
             try
             {
                 string decodedCredentials = string.Empty;
-                byte[] base64DecodedCredentials;
+#if NET6_0_OR_GREATER
+                // Avoid throwing for malformed credentials, which can be sent at volume by unauthenticated clients.
+                byte[] base64DecodedCredentials = new byte[encodedCredentials.Length * 3 / 4];
+                if (!Convert.TryFromBase64String(encodedCredentials, base64DecodedCredentials, out int bytesWritten))
+                {
+                    const string failedToDecodeCredentials = "Cannot convert credentials from Base64.";
+                    Logger.LogInformation(failedToDecodeCredentials);
+                    return AuthenticateResult.Fail(failedToDecodeCredentials);
+                }
+
+                ReadOnlySpan<byte> decodedBytes = base64DecodedCredentials.AsSpan(0, bytesWritten);
+#else
+                byte[] decodedBytes;
                 try
                 {
-                    base64DecodedCredentials = Convert.FromBase64String(encodedCredentials);
+                    decodedBytes = Convert.FromBase64String(encodedCredentials);
                 }
                 catch (FormatException)
                 {
@@ -108,26 +120,48 @@ namespace idunno.Authentication.Basic
                     Logger.LogInformation(failedToDecodeCredentials);
                     return AuthenticateResult.Fail(failedToDecodeCredentials);
                 }
+#endif
 
+#if NET8_0_OR_GREATER
+                // Every byte is valid ISO-8859-1, so checking UTF-8 validity first means decoding cannot throw.
+                bool isValidUtf8 = System.Text.Unicode.Utf8.IsValid(decodedBytes);
+                switch (Options.EncodingPreference)
+                {
+                    case EncodingPreference.Utf8 when isValidUtf8:
+                    case EncodingPreference.PreferUtf8 when isValidUtf8:
+                        decodedCredentials = Utf8ValidatingEncoding.GetString(decodedBytes);
+                        break;
+                    case EncodingPreference.Latin1:
+                    case EncodingPreference.PreferUtf8:
+                        decodedCredentials = Iso88591ValidatingEncoding.GetString(decodedBytes);
+                        break;
+                    case EncodingPreference.Utf8:
+                        const string invalidUtf8Credentials = "Cannot build credentials from decoded base64 value, it is not valid UTF-8.";
+                        Logger.LogInformation(invalidUtf8Credentials);
+                        return AuthenticateResult.Fail(invalidUtf8Credentials);
+                    default:
+                        throw new ArgumentOutOfRangeException(nameof(Options), "Unknown EncodingPreference");
+                }
+#else
                 try
                 {
                     if (Options.EncodingPreference == EncodingPreference.Utf8)
                     {
-                        decodedCredentials = _utf8ValidatingEncoding.GetString(base64DecodedCredentials);
+                        decodedCredentials = Utf8ValidatingEncoding.GetString(decodedBytes);
                     }
                     else if (Options.EncodingPreference == EncodingPreference.Latin1)
                     {
-                        decodedCredentials = _iso88591ValidatingEncoding.GetString(base64DecodedCredentials);
+                        decodedCredentials = Iso88591ValidatingEncoding.GetString(decodedBytes);
                     }
                     else if (Options.EncodingPreference == EncodingPreference.PreferUtf8)
                     {
                         try
                         {
-                            decodedCredentials = _utf8ValidatingEncoding.GetString(base64DecodedCredentials);
+                            decodedCredentials = Utf8ValidatingEncoding.GetString(decodedBytes);
                         }
                         catch
                         {
-                            decodedCredentials = _iso88591ValidatingEncoding.GetString(base64DecodedCredentials);
+                            decodedCredentials = Iso88591ValidatingEncoding.GetString(decodedBytes);
                         }
                     }
                     else
@@ -141,6 +175,7 @@ namespace idunno.Authentication.Basic
                     Logger.LogInformation(message: failedToDecodeCredentials, exception: ex);
                     return AuthenticateResult.Fail(ex.Message);
                 }
+#endif
 
                 var delimiterIndex = decodedCredentials.IndexOf(":", StringComparison.OrdinalIgnoreCase);
                 if (delimiterIndex == -1)

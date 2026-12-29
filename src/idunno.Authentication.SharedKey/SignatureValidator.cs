@@ -2,7 +2,6 @@
 // Licensed under the Apache License, Version 2.0. See License.txt in the project root for license information.
 
 using System;
-using System.IO;
 using System.Net.Http;
 using System.Security.Cryptography;
 using System.Threading.Tasks;
@@ -22,16 +21,13 @@ namespace idunno.Authentication.SharedKey
             ArgumentNullException.ThrowIfNull(request.Content);
 
             await request.Content.LoadIntoBufferAsync().ConfigureAwait(false);
-            using var bodyStream = new MemoryStream();
-            await request.Content.CopyToAsync(bodyStream).ConfigureAwait(false);
-            bodyStream.Seek(0, SeekOrigin.Begin);
-            if (bodyStream.Length <= 0)
+            byte[] body = await request.Content.ReadAsByteArrayAsync().ConfigureAwait(false);
+            if (body.Length == 0)
             {
                 return [];
             }
 
-            using var md5 = MD5.Create();
-            return md5.ComputeHash(bodyStream);
+            return MD5.HashData(body);
         }
     }
 }

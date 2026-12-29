@@ -1517,6 +1517,50 @@ namespace idunno.Authentication.SharedKey.Test
             Assert.Equal(ExceptionMessage, exceptionRaised.Message);
         }
 
+        [Theory]
+        [InlineData(0, HttpStatusCode.OK)]
+        [InlineData(1, HttpStatusCode.Unauthorized)]
+        public async Task RequestAgeIsMeasuredWithConfiguredTimeProvider(int serverClockOffsetInHours, HttpStatusCode expectedStatusCode)
+        {
+            const string knownKeyId = "keyId";
+            byte[] knownKey = new byte[64];
+            RandomNumberGenerator.Fill(knownKey);
+            var requestDate = new DateTimeOffset(2020, 1, 1, 0, 0, 0, TimeSpan.Zero);
+
+            using var host = await CreateHost(o =>
+            {
+                o.KeyResolver = keyId => keyId == knownKeyId ? knownKey : [];
+                o.MaximumMessageValidity = TimeSpan.FromMinutes(15);
+                o.TimeProvider = new FixedTimeProvider(requestDate.AddHours(serverClockOffsetInHours));
+                o.Events = new SharedKeyAuthenticationEvents
+                {
+                    OnValidateSharedKey = context =>
+                    {
+                        context.Principal = new ClaimsPrincipal(new ClaimsIdentity([new Claim("keyId", context.KeyId)], context.Scheme.Name));
+                        context.Success();
+                        return Task.CompletedTask;
+                    }
+                };
+            });
+
+            using var server = host.GetTestServer();
+            using var httpClient = new HttpClient(new SharedKeyHttpMessageHandler(knownKeyId, knownKey) { InnerHandler = server.CreateHandler() })
+            {
+                BaseAddress = server.BaseAddress
+            };
+
+            using var request = new HttpRequestMessage(HttpMethod.Get, "https://localhost/");
+            request.Headers.Date = requestDate;
+            var response = await httpClient.SendAsync(request, TestContext.Current.CancellationToken);
+
+            Assert.Equal(expectedStatusCode, response.StatusCode);
+        }
+
+        private sealed class FixedTimeProvider(DateTimeOffset utcNow) : TimeProvider
+        {
+            public override DateTimeOffset GetUtcNow() => utcNow;
+        }
+
         private static async Task<IHost> CreateHost(
             Action<SharedKeyAuthenticationOptions> options,
             Uri? baseAddress = null)

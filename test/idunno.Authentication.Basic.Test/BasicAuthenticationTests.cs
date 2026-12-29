@@ -470,6 +470,30 @@ namespace idunno.Authentication.Basic.Test
         }
 
         [Fact]
+        public async Task InvalidUtf8IsRejectedWithoutLatin1FallbackWhenEncodingPreferenceIsUtf8()
+        {
+            string base64EncodedValue = Convert.ToBase64String([(byte)'u', (byte)':', 0xC3, 0x28]);
+
+            using var server = await CreateServer(new BasicAuthenticationOptions
+            {
+                EncodingPreference = EncodingPreference.Utf8,
+                Events = new BasicAuthenticationEvents
+                {
+                    OnValidateCredentials = context =>
+                    {
+                        context.Principal = new ClaimsPrincipal(new ClaimsIdentity([new Claim(ClaimTypes.Name, context.Username)], context.Scheme.Name));
+                        context.Success();
+                        return Task.CompletedTask;
+                    }
+                }
+            });
+
+            var transaction = await SendAsyncWithRawHeaderValue(server, "https://example.com/whoami", base64EncodedValue);
+
+            Assert.Equal(HttpStatusCode.Unauthorized, transaction.Response.StatusCode);
+        }
+
+        [Fact]
         public async Task ValidatedCredentialsSetCurrentPrincipal()
         {
             const string Expected = "username";
