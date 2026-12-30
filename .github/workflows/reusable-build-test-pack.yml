@@ -58,6 +58,11 @@ jobs:
       uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
       with:
         global-json-file: global.json
+        # Runtimes for the older test target frameworks; the SDK supplies .NET 10.
+        dotnet-version: |
+          6.0.x
+          8.0.x
+          9.0.x
 
     - name: Build
       env:

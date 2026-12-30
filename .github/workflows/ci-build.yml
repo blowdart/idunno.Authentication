@@ -26,7 +26,18 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        runtime: ['10', '11']
+        include:
+        - runtime: '10'
+          # Runtimes for the older test target frameworks; the SDK supplies .NET 10.
+          extra-runtimes: |
+            6.0.x
+            8.0.x
+            9.0.x
+          test-framework: ''
+        # Forward-compatibility check: the net10.0 tests rolled forward onto .NET 11.
+        - runtime: '11'
+          extra-runtimes: '11.0.x'
+          test-framework: 'net10.0'
     steps:
     - name: 'Harden Runner'
       uses: step-security/harden-runner@2729a7c62761011636927c1fdd6ae297c79cf96c # v2.24.1
@@ -46,7 +57,7 @@ jobs:
         DOTNET_INSTALL_DIR: ${{ runner.temp }}/dotnet
       with:
         global-json-file: global.json
-        dotnet-version: ${{ matrix.runtime == '11' && '11.0.x' || '' }}
+        dotnet-version: ${{ matrix.extra-runtimes }}
 
     - name: 'Restore external dependencies'
       run: dotnet restore -p:PublicRelease=false
@@ -58,8 +69,10 @@ jobs:
       id: test
       env:
         DOTNET_ROLL_FORWARD: ${{ matrix.runtime == '11' && 'LatestMajor' || 'Minor' }}
+        TEST_FRAMEWORK: ${{ matrix.test-framework }}
       run: >
         dotnet test --no-build --minimum-expected-tests 116
+        ${TEST_FRAMEWORK:+--framework "$TEST_FRAMEWORK"}
         --results-directory .artifacts/test-results --results-directory-layout per-module
         -- --report-trx --coverage --coverage-output-format cobertura
 

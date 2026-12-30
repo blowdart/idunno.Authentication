@@ -1,4 +1,9 @@
 <Project Sdk="Microsoft.NET.Sdk">
+    <PropertyGroup>
+        <!-- The library is netstandard2.0 only, for ASP.NET Core 2.3; it doesn't need the other test target frameworks. -->
+        <TargetFrameworks>net10.0</TargetFrameworks>
+    </PropertyGroup>
+
     <ItemGroup>
         <ProjectReference Include="..\..\src\idunno.Authentication.Certificate\idunno.Authentication.Certificate.csproj" />
     </ItemGroup>

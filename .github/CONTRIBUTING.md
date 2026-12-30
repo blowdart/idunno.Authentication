@@ -29,7 +29,7 @@ The following guidelines for contribution should be followed if you want to subm
 
 ## Build and test locally
 
-Install the .NET SDK selected by [`global.json`](../global.json), then run these commands from the repository root:
+Install the .NET SDK selected by [`global.json`](../global.json) and the .NET 6, 8 and 9 runtimes (ASP.NET Core), then run these commands from the repository root:
 
 ```shell
 dotnet build
@@ -39,13 +39,13 @@ dotnet test -c Release --no-build
 dotnet pack -c Release --no-build --output .artifacts/packages
 ```
 
-The test projects use xUnit v3 with Microsoft Testing Platform 2. To produce a TRX file and Cobertura report per test module:
+The Basic and SharedKey tests target `net6.0`, `net8.0`, `net9.0` and `net10.0`, so each shipped build is tested on its own runtime. They use xUnit v3 with Microsoft Testing Platform 2, except on `net6.0`, which uses xUnit v3 1.1.0 and Microsoft Testing Platform 1, the last releases supporting .NET 6. The Certificate tests target `net10.0` only. To produce a TRX file and Cobertura report per test module:
 
 ```shell
 dotnet test --no-build --results-directory .artifacts/test-results --results-directory-layout per-module -- --report-trx --coverage --coverage-output-format cobertura
 ```
 
-CI runs the .NET 10 test binaries on both .NET 10 and .NET 11. On Windows, run `pwsh -File .build/Test-BasicPackage.ps1 -PackageDirectory .artifacts/packages` after packing to verify that a .NET Framework 4.8 consumer loads the Basic package's `netstandard2.0` assembly. Keep the output directory limited to one version of the Basic package. The smoke consumer is visible in the solution but is built separately because it needs a freshly packed `.nupkg`.
+CI runs every test target, then runs the `net10.0` test binaries again on .NET 11. On Windows, run `pwsh -File .build/Test-BasicPackage.ps1 -PackageDirectory .artifacts/packages` after packing to verify that a .NET Framework 4.8 consumer loads the Basic package's `netstandard2.0` assembly. Keep the output directory limited to one version of the Basic package. The smoke consumer is visible in the solution but is built separately because it needs a freshly packed `.nupkg`.
 
 ## Release workflows
 
