@@ -227,3 +227,17 @@ jobs:
       run: >
         gh release create "$GITHUB_REF_NAME" --verify-tag --title "$GITHUB_REF_NAME"
         --notes-file release-notes.md *.nupkg *.cdx.json *.spdx.json *.spdx.json.sha256
+
+    # Created last so a failed release doesn't leave an orphaned rel/ branch.
+    - name: Create release branch
+      env:
+        GH_TOKEN: ${{ github.token }}
+        GH_REPO: ${{ github.repository }}
+      run: |
+        branch="rel/${GITHUB_REF_NAME#v}"
+        if gh api "repos/$GH_REPO/git/ref/heads/$branch" --silent 2>/dev/null; then
+          echo "$branch already exists; leaving it unchanged."
+        else
+          gh api "repos/$GH_REPO/git/refs" -f ref="refs/heads/$branch" -f sha="$GITHUB_SHA" --silent
+          echo "Created $branch at $GITHUB_SHA."
+        fi
