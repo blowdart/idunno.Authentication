@@ -1520,18 +1520,21 @@ namespace idunno.Authentication.SharedKey.Test
         [Theory]
         [InlineData(0, HttpStatusCode.OK)]
         [InlineData(1, HttpStatusCode.Unauthorized)]
-        public async Task RequestAgeIsMeasuredWithConfiguredTimeProvider(int serverClockOffsetInHours, HttpStatusCode expectedStatusCode)
+        public async Task RequestAgeIsMeasuredWithConfiguredClock(int serverClockOffsetInHours, HttpStatusCode expectedStatusCode)
         {
             const string knownKeyId = "keyId";
             byte[] knownKey = new byte[64];
             RandomNumberGenerator.Fill(knownKey);
             var requestDate = new DateTimeOffset(2020, 1, 1, 0, 0, 0, TimeSpan.Zero);
+            var serverNow = requestDate.AddHours(serverClockOffsetInHours);
 
             using var host = await CreateHost(o =>
             {
                 o.KeyResolver = keyId => keyId == knownKeyId ? knownKey : [];
                 o.MaximumMessageValidity = TimeSpan.FromMinutes(15);
-                o.TimeProvider = new FixedTimeProvider(requestDate.AddHours(serverClockOffsetInHours));
+#if NET8_0_OR_GREATER
+                o.TimeProvider = new FixedTimeProvider(serverNow);
+#endif
                 o.Events = new SharedKeyAuthenticationEvents
                 {
                     OnValidateSharedKey = context =>
@@ -1541,7 +1544,13 @@ namespace idunno.Authentication.SharedKey.Test
                         return Task.CompletedTask;
                     }
                 };
-            });
+            },
+#if NET8_0_OR_GREATER
+            configureServices: null);
+#else
+            // Before .NET 8 the handler takes its clock from DI; AddAuthentication only registers a default if none exists.
+            configureServices: services => services.AddSingleton<ISystemClock>(new FixedSystemClock(serverNow)));
+#endif
 
             using var server = host.GetTestServer();
             using var httpClient = new HttpClient(new SharedKeyHttpMessageHandler(knownKeyId, knownKey) { InnerHandler = server.CreateHandler() })
@@ -1556,14 +1565,22 @@ namespace idunno.Authentication.SharedKey.Test
             Assert.Equal(expectedStatusCode, response.StatusCode);
         }
 
+#if NET8_0_OR_GREATER
         private sealed class FixedTimeProvider(DateTimeOffset utcNow) : TimeProvider
         {
             public override DateTimeOffset GetUtcNow() => utcNow;
         }
+#else
+        private sealed class FixedSystemClock(DateTimeOffset utcNow) : ISystemClock
+        {
+            public DateTimeOffset UtcNow => utcNow;
+        }
+#endif
 
         private static async Task<IHost> CreateHost(
             Action<SharedKeyAuthenticationOptions> options,
-            Uri? baseAddress = null)
+            Uri? baseAddress = null,
+            Action<IServiceCollection>? configureServices = null)
         {
             var host = new HostBuilder()
                  .ConfigureWebHost(builder =>
@@ -1599,6 +1616,8 @@ namespace idunno.Authentication.SharedKey.Test
                         })
                 .ConfigureServices(services =>
                 {
+                    configureServices?.Invoke(services);
+
                     AuthenticationBuilder authBuilder;
                     if (options != null)
                     {

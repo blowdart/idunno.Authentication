@@ -1,0 +1,16 @@
+<Project>
+    <!-- Every target framework is built, but by default dotnet test only runs net10.0 and, on Windows, net472.
+         The net6.0, net8.0 and net9.0 tests need their runtimes, so they only run when TestAllTargetFrameworks is true; CI sets it.
+         net472 tests run on the .NET Framework installed with Windows, so they never run elsewhere.
+         This is a .targets file because xunit.v3 1.1.0 (net6.0) sets IsTestProject in its props. -->
+    <PropertyGroup Condition="'$(TargetFramework)' != ''">
+        <_TestFrameworkIdentifier>$([MSBuild]::GetTargetFrameworkIdentifier('$(TargetFramework)'))</_TestFrameworkIdentifier>
+        <_SkipTestTargetFramework Condition="'$(_TestFrameworkIdentifier)' == '.NETFramework' and '$(OS)' != 'Windows_NT'">true</_SkipTestTargetFramework>
+        <_SkipTestTargetFramework Condition="'$(_TestFrameworkIdentifier)' == '.NETCoreApp' and '$(TargetFramework)' != 'net10.0' and '$(TestAllTargetFrameworks)' != 'true'">true</_SkipTestTargetFramework>
+    </PropertyGroup>
+
+    <PropertyGroup Condition="'$(_SkipTestTargetFramework)' == 'true'">
+        <IsTestProject>false</IsTestProject>
+        <IsTestingPlatformApplication>false</IsTestingPlatformApplication>
+    </PropertyGroup>
+</Project>

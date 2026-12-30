@@ -1,4 +1,10 @@
 <Project Sdk="Microsoft.NET.Sdk">
+    <PropertyGroup>
+        <!-- The library is netstandard2.0 only, for ASP.NET Core 2.3, so it is tested on .NET Framework against ASP.NET Core 2.3.
+             net472 is the oldest .NET Framework xUnit v3 supports. -->
+        <TargetFrameworks>net472</TargetFrameworks>
+    </PropertyGroup>
+
     <ItemGroup>
         <ProjectReference Include="..\..\src\idunno.Authentication.Certificate\idunno.Authentication.Certificate.csproj" />
     </ItemGroup>

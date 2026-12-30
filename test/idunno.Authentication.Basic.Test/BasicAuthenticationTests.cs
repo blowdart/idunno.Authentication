@@ -504,7 +504,7 @@ namespace idunno.Authentication.Basic.Test
                 {
                     OnValidateCredentials = context =>
                     {
-                        ArgumentNullException.ThrowIfNull(context.Username);
+                        Assert.NotNull(context.Username);
 
                         var claims = new[]
                             {
@@ -598,8 +598,8 @@ namespace idunno.Authentication.Basic.Test
                 {
                     OnValidateCredentials = context =>
                     {
-                        ArgumentNullException.ThrowIfNull(context);
-                        ArgumentNullException.ThrowIfNull(context.Username);
+                        Assert.NotNull(context);
+                        Assert.NotNull(context.Username);
 
                         var claims = new[]
                             {
@@ -645,8 +645,8 @@ namespace idunno.Authentication.Basic.Test
                 {
                     OnValidateCredentials = context =>
                     {
-                        ArgumentNullException.ThrowIfNull(context);
-                        ArgumentNullException.ThrowIfNull(context.Username);
+                        Assert.NotNull(context);
+                        Assert.NotNull(context.Username);
 
                         var claims = new[]
                             {
@@ -692,8 +692,8 @@ namespace idunno.Authentication.Basic.Test
                 {
                     OnValidateCredentials = context =>
                     {
-                        ArgumentNullException.ThrowIfNull(context);
-                        ArgumentNullException.ThrowIfNull(context.Username);
+                        Assert.NotNull(context);
+                        Assert.NotNull(context.Username);
 
                         var claims = new[]
                             {
@@ -729,92 +729,82 @@ namespace idunno.Authentication.Basic.Test
 
         private static async Task<TestServer> CreateServer(BasicAuthenticationOptions configureOptions, Func<HttpContext, Func<Task>?, Task>? handler = null, Uri? baseAddress = null)
         {
-            var host = new HostBuilder()
-                .ConfigureWebHost(builder =>
+            var testServer = await StartTestServer(
+                app =>
                 {
-                    builder.UseTestServer()
-                        .Configure(app =>
-                        {
-                            if (handler != null)
-                            {
-                                app.Use(handler);
-                            }
-
-                            app.UseAuthentication();
-
-                            app.Use(async (context, next) =>
-                            {
-                                var request = context.Request;
-                                var response = context.Response;
-
-                                if (request.Path == new PathString("/"))
-                                {
-                                    response.StatusCode = (int)HttpStatusCode.OK;
-                                }
-                                else if (request.Path == new PathString("/unauthorized"))
-                                {
-                                    response.StatusCode = (int)HttpStatusCode.Unauthorized;
-                                }
-                                else if (request.Path == new PathString("/forbidden"))
-                                {
-                                    await context.ForbidAsync(BasicAuthenticationDefaults.AuthenticationScheme);
-                                }
-                                else if (request.Path == new PathString("/challenge"))
-                                {
-                                    await context.ChallengeAsync(BasicAuthenticationDefaults.AuthenticationScheme);
-                                }
-                                else if (request.Path == new PathString("/whoami"))
-                                {
-
-                                    var authenticationResult = await context.AuthenticateAsync();
-                                    if (authenticationResult.Succeeded)
-                                    {
-                                        response.StatusCode = (int)HttpStatusCode.OK;
-                                        response.ContentType = "text/xml";
-
-                                        await response.WriteAsync("<claims>");
-                                        foreach (Claim claim in context.User.Claims)
-                                        {
-                                            await response.WriteAsync($"<claim Type=\"{claim.Type}\" Issuer=\"{claim.Issuer}\">{claim.Value}</claim>");
-                                        }
-                                        await response.WriteAsync("</claims>");
-                                    }
-                                    else
-                                    {
-                                        await context.ChallengeAsync();
-                                    }
-                                }
-                                else
-                                {
-                                    await next(context);
-                                }
-                            });
-
-                        });
-
-                    builder.ConfigureServices(services =>
+                    if (handler != null)
                     {
-                        if (configureOptions != null)
+                        app.Use(handler);
+                    }
+
+                    app.UseAuthentication();
+
+                    app.Use(async (context, next) =>
+                    {
+                        var request = context.Request;
+                        var response = context.Response;
+
+                        if (request.Path == new PathString("/"))
                         {
-                            services.AddAuthentication(BasicAuthenticationDefaults.AuthenticationScheme).AddBasic(options =>
+                            response.StatusCode = (int)HttpStatusCode.OK;
+                        }
+                        else if (request.Path == new PathString("/unauthorized"))
+                        {
+                            response.StatusCode = (int)HttpStatusCode.Unauthorized;
+                        }
+                        else if (request.Path == new PathString("/forbidden"))
+                        {
+                            await context.ForbidAsync(BasicAuthenticationDefaults.AuthenticationScheme);
+                        }
+                        else if (request.Path == new PathString("/challenge"))
+                        {
+                            await context.ChallengeAsync(BasicAuthenticationDefaults.AuthenticationScheme);
+                        }
+                        else if (request.Path == new PathString("/whoami"))
+                        {
+
+                            var authenticationResult = await context.AuthenticateAsync();
+                            if (authenticationResult.Succeeded)
                             {
-                                options.Events = configureOptions.Events;
-                                options.Realm = configureOptions.Realm;
-                                options.SuppressWWWAuthenticateHeader = configureOptions.SuppressWWWAuthenticateHeader;
-                                options.AdvertiseEncodingPreference = configureOptions.AdvertiseEncodingPreference;
-                                options.EncodingPreference = configureOptions.EncodingPreference;
-                            });
+                                response.StatusCode = (int)HttpStatusCode.OK;
+                                response.ContentType = "text/xml";
+
+                                await response.WriteAsync("<claims>");
+                                foreach (Claim claim in context.User.Claims)
+                                {
+                                    await response.WriteAsync($"<claim Type=\"{claim.Type}\" Issuer=\"{claim.Issuer}\">{claim.Value}</claim>");
+                                }
+                                await response.WriteAsync("</claims>");
+                            }
+                            else
+                            {
+                                await context.ChallengeAsync();
+                            }
+                        }
+                        else
+                        {
+                            await next();
+                        }
+                    });
+                },
+                services =>
+                {
+                    if (configureOptions != null)
+                    {
+                        services.AddAuthentication(BasicAuthenticationDefaults.AuthenticationScheme).AddBasic(options =>
+                        {
+                            options.Events = configureOptions.Events;
+                            options.Realm = configureOptions.Realm;
+                            options.SuppressWWWAuthenticateHeader = configureOptions.SuppressWWWAuthenticateHeader;
+                            options.AdvertiseEncodingPreference = configureOptions.AdvertiseEncodingPreference;
+                            options.EncodingPreference = configureOptions.EncodingPreference;
+                        });
                         }
                         else
                         {
                             services.AddAuthentication(BasicAuthenticationDefaults.AuthenticationScheme).AddBasic();
                         }
                     });
-                })
-                .Build();
-
-            await host.StartAsync();
-            var testServer = host.GetTestServer();
 
             if (baseAddress is not null)
             {
@@ -823,6 +813,26 @@ namespace idunno.Authentication.Basic.Test
 
             return testServer;
         }
+
+#if NETFRAMEWORK
+        // ASP.NET Core 2.3 has no generic host, so the test server hosts the web host directly.
+        private static Task<TestServer> StartTestServer(Action<IApplicationBuilder> configureApp, Action<IServiceCollection> configureServices) =>
+            Task.FromResult(new TestServer(new WebHostBuilder().ConfigureServices(configureServices).Configure(configureApp)));
+#else
+        private static async Task<TestServer> StartTestServer(Action<IApplicationBuilder> configureApp, Action<IServiceCollection> configureServices)
+        {
+            var host = new HostBuilder()
+                .ConfigureWebHost(builder =>
+                {
+                    builder.UseTestServer().Configure(configureApp);
+                    builder.ConfigureServices(configureServices);
+                })
+                .Build();
+
+            await host.StartAsync();
+            return host.GetTestServer();
+        }
+#endif
 
         private static async Task<Transaction> SendAsync(TestServer server, string uri, string? userName = null, string? password = null, string scheme = "Basic")
         {

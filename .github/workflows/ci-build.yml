@@ -19,15 +19,64 @@ env:
   DOTNET_GENERATE_ASPNET_CERTIFICATE: false
   DOTNET_SKIP_FIRST_TIME_EXPERIENCE: true
   TESTINGPLATFORM_TELEMETRY_OPTOUT: '1'
+  # Let dotnet test run the net6.0, net8.0 and net9.0 test builds, not just net10.0 and net472 (see test/Directory.Build.targets).
+  TestAllTargetFrameworks: 'true'
 
 jobs:
   build:
-    name: Build and Test (.NET ${{ matrix.runtime }})
-    runs-on: ubuntu-latest
+    name: Build and Test (${{ matrix.name }})
+    runs-on: ${{ matrix.os }}
     strategy:
       fail-fast: false
       matrix:
-        runtime: ['10', '11']
+        # Each shipped target framework is tested on its own runtime; the SDK supplies .NET 10.
+        # Basic and SharedKey are tested on every .NET target. The netstandard2.0 builds of Basic and Certificate
+        # are tested against ASP.NET Core 2.3 on .NET Framework, which needs Windows.
+        include:
+        - name: '.NET 6'
+          artifact: net6
+          os: ubuntu-latest
+          extra-runtimes: '6.0.x'
+          test-framework: 'net6.0'
+          minimum-tests: 104
+          roll-forward: Minor
+        - name: '.NET 8'
+          artifact: net8
+          os: ubuntu-latest
+          extra-runtimes: '8.0.x'
+          test-framework: 'net8.0'
+          minimum-tests: 104
+          roll-forward: Minor
+        - name: '.NET 9'
+          artifact: net9
+          os: ubuntu-latest
+          extra-runtimes: '9.0.x'
+          test-framework: 'net9.0'
+          minimum-tests: 104
+          roll-forward: Minor
+        - name: '.NET 10'
+          artifact: net10
+          os: ubuntu-latest
+          extra-runtimes: ''
+          test-framework: 'net10.0'
+          minimum-tests: 104
+          roll-forward: Minor
+          pack: true
+        # Forward-compatibility check: the net10.0 tests rolled forward onto .NET 11.
+        - name: '.NET 11'
+          artifact: net11
+          os: ubuntu-latest
+          extra-runtimes: '11.0.x'
+          test-framework: 'net10.0'
+          minimum-tests: 104
+          roll-forward: LatestMajor
+        - name: '.NET Framework'
+          artifact: net472
+          os: windows-latest
+          extra-runtimes: ''
+          test-framework: 'net472'
+          minimum-tests: 49
+          roll-forward: Minor
     steps:
     - name: 'Harden Runner'
       uses: step-security/harden-runner@2729a7c62761011636927c1fdd6ae297c79cf96c # v2.24.1
@@ -47,7 +96,7 @@ jobs:
         DOTNET_INSTALL_DIR: ${{ runner.temp }}/dotnet
       with:
         global-json-file: global.json
-        dotnet-version: ${{ matrix.runtime == '11' && '11.0.x' || '' }}
+        dotnet-version: ${{ matrix.extra-runtimes }}
 
     - name: 'Restore external dependencies'
       run: dotnet restore -p:PublicRelease=false
@@ -57,10 +106,14 @@ jobs:
 
     - name: 'Test'
       id: test
+      shell: bash
       env:
-        DOTNET_ROLL_FORWARD: ${{ matrix.runtime == '11' && 'LatestMajor' || 'Minor' }}
+        DOTNET_ROLL_FORWARD: ${{ matrix.roll-forward }}
+        TEST_FRAMEWORK: ${{ matrix.test-framework }}
+        MINIMUM_TESTS: ${{ matrix.minimum-tests }}
       run: >
-        dotnet test --no-build --minimum-expected-tests 116
+        dotnet test --no-build --minimum-expected-tests "$MINIMUM_TESTS"
+        --framework "$TEST_FRAMEWORK"
         --results-directory .artifacts/test-results --results-directory-layout per-module
         -- --report-trx --coverage --coverage-output-format cobertura
 
@@ -68,18 +121,18 @@ jobs:
       if: ${{ !cancelled() && (steps.test.outcome == 'success' || steps.test.outcome == 'failure') }}
       uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
       with:
-        name: test-results-net${{ matrix.runtime }}
+        name: test-results-${{ matrix.artifact }}
         path: .artifacts/test-results/
         include-hidden-files: true
         if-no-files-found: ${{ steps.test.outcome == 'success' && 'error' || 'ignore' }}
         retention-days: 5
 
     - name: 'Pack'
-      if: matrix.runtime == '10'
+      if: matrix.pack
       run: dotnet pack --configuration Debug --no-build --output .artifacts/packages -p:PublicRelease=false
 
     - name: Upload NuGet Packages
-      if: matrix.runtime == '10'
+      if: matrix.pack
       uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
       with:
         name: nuget-packages

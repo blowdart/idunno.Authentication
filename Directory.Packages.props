@@ -16,10 +16,33 @@
         <PackageVersion Include="System.Security.Cryptography.Pkcs" Version="10.0.16" />
     </ItemGroup>
     <!-- Test projects -->
-    <ItemGroup>
+    <!-- Last releases supporting net6.0: xunit.v3 2.0+, Microsoft.Testing.Platform 2.0+ and CodeCoverage 18.0+ require net8.0. -->
+    <ItemGroup Condition="'$(TargetFramework)' == 'net6.0'">
+        <PackageVersion Include="Microsoft.AspNetCore.TestHost" Version="6.0.36" />
+        <PackageVersion Include="Microsoft.Testing.Extensions.CodeCoverage" Version="17.13.1" />
+        <PackageVersion Include="Microsoft.Testing.Extensions.TrxReport" Version="1.9.1" />
+        <PackageVersion Include="xunit.v3" Version="1.1.0" />
+    </ItemGroup>
+    <!-- .NET Framework tests exercise the netstandard2.0 builds against ASP.NET Core 2.3. -->
+    <ItemGroup Condition="'$(TargetFramework)' == 'net472'">
+        <PackageVersion Include="Microsoft.AspNetCore.TestHost" Version="2.3.15" />
+    </ItemGroup>
+    <ItemGroup Condition="'$(TargetFramework)' == 'net8.0'">
+        <PackageVersion Include="Microsoft.AspNetCore.TestHost" Version="8.0.34" />
+    </ItemGroup>
+    <ItemGroup Condition="'$(TargetFramework)' == 'net9.0'">
+        <PackageVersion Include="Microsoft.AspNetCore.TestHost" Version="9.0.23" />
+    </ItemGroup>
+    <ItemGroup Condition="'$(TargetFramework)' == 'net10.0'">
         <PackageVersion Include="Microsoft.AspNetCore.TestHost" Version="10.0.16" />
+    </ItemGroup>
+    <ItemGroup Condition="'$(TargetFramework)' != 'net6.0'">
         <PackageVersion Include="Microsoft.Testing.Extensions.CodeCoverage" Version="18.12.0" />
         <PackageVersion Include="Microsoft.Testing.Extensions.TrxReport" Version="2.5.3" />
         <PackageVersion Include="xunit.v3.mtp-v2" Version="4.0.4" />
+    </ItemGroup>
+    <!-- CodeCoverage pulls in a vulnerable System.Text.Json on runtimes that don't include a newer one in-box. -->
+    <ItemGroup Condition="'$(TargetFramework)' == 'net472' or '$(TargetFramework)' == 'net8.0' or '$(TargetFramework)' == 'net9.0'">
+        <PackageVersion Include="System.Text.Json" Version="10.0.16" />
     </ItemGroup>
 </Project>

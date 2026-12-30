@@ -10,9 +10,9 @@ updates:
     # NuGet's "sign" 1.x is an unrelated, unlisted package; Microsoft's Sign CLI (dotnet/sign) is still 0.x.
     - dependency-name: "sign"
       versions: [">= 1.0.0"]
-    # System.* packages track .NET major versions; only take minor updates.
+    # System.* packages track .NET major versions; take minor and patch updates only.
     - dependency-name: "System.*"
-      update-types: ["version-update:semver-major", "version-update:semver-patch"]
+      update-types: ["version-update:semver-major"]
     - dependency-name: "Microsoft.AspNetCore.Authentication"
       update-types: ["version-update:semver-major", "version-update:semver-minor"]
     - dependency-name: "Microsoft.AspNetCore.WebUtilities"
@@ -21,6 +21,9 @@ updates:
       update-types: ["version-update:semver-major"]
     - dependency-name: "Microsoft.Extensions.Options.ConfigurationExtensions"
       update-types: ["version-update:semver-major", "version-update:semver-minor"]
+    # xunit.v3 is only used by the net6.0 tests; 1.1.0 is the last release supporting net6.0.
+    - dependency-name: "xunit.v3"
+      versions: [">= 2.0.0"]
   groups:
     TestPlatform:
       patterns:
