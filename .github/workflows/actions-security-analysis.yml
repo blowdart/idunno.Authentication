@@ -3,7 +3,7 @@ name: GitHub Actions Security Analysis
 on:
   workflow_dispatch:
   push:
-    branches: ["main"]
+    branches: ["main", "version/**"]
   # GitHub accepts SARIF uploads for pull_request runs even when the PR token is read-only.
   pull_request:
     branches: ["**"]
