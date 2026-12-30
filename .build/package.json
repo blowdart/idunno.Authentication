@@ -1,0 +1,15 @@
+{
+  "name": "idunno-authentication-build-tools",
+  "private": true,
+  "description": "Build-time SBOM validation. Declared here so Dependabot tracks the validator versions.",
+  "type": "module",
+  "engines": {
+    "node": ">=20.18.0"
+  },
+  "dependencies": {
+    "@cyclonedx/cyclonedx-library": "10.5.1",
+    "ajv": "8.21.0",
+    "ajv-formats": "3.0.1",
+    "ajv-formats-draft2019": "1.6.1"
+  }
+}

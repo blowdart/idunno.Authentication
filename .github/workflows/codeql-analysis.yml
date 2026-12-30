@@ -40,37 +40,35 @@ jobs:
 
     steps:
     - name: Harden Runner
-      uses: step-security/harden-runner@46b06cea07f9e64621fdf066ba77ac6915163d43 # v2.22.3
+      uses: step-security/harden-runner@2729a7c62761011636927c1fdd6ae297c79cf96c # v2.24.1
       with:
         egress-policy: audit
 
     - name: 'Checkout repository'
       uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       with:
-        fetch-depth: 0 # avoid shallow clone so nbgv can do its work.
         persist-credentials: false
 
     - name: 'Setup .NET SDK'
       uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
       with:
-        dotnet-version: | 
-          10.0.x
-          9.0.x
-          8.0.x
+        global-json-file: global.json
 
     # Initializes the CodeQL tools for scanning.
     - name: Initialize CodeQL
-      uses: github/codeql-action/init@33d7b85da1a04171e211befe2c739303b9a4c066 # v4.39.3
+      uses: github/codeql-action/init@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
       with:
         languages: ${{ matrix.language }}
+        build-mode: manual
 
-    # We can't use autobuild because we want to restrict the build to just src folder solutions
-    # and avoid triggering deterministic builds and git commit based versioning
-    # (as GitHub workflows shallow clone by default, and that breaks the versioning.)
-    - run: dotnet build --configuration CodeQL /p:UseSharedCompilation=false /t:rebuild
+    - name: Build production projects
+      run: |
+        dotnet build src/idunno.Authentication.Basic --configuration CodeQL -p:UseSharedCompilation=false
+        dotnet build src/idunno.Authentication.Certificate --configuration CodeQL -p:UseSharedCompilation=false
+        dotnet build src/idunno.Authentication.SharedKey --configuration CodeQL -p:UseSharedCompilation=false
 
     - name: Perform CodeQL Analysis
-      uses: github/codeql-action/analyze@33d7b85da1a04171e211befe2c739303b9a4c066 # v4.39.3
+      uses: github/codeql-action/analyze@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
       with:
         category: "/language:${{matrix.language}}"
         output: ../analyze-results

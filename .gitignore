@@ -46,7 +46,9 @@ dlldata.c
 
 # DNX
 project.lock.json
-artifacts/
+
+# Generated packages and test reports
+/.artifacts/
 
 *_i.c
 *_p.c

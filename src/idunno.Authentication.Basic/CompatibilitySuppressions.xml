@@ -1,0 +1,24 @@
+<Suppressions>
+    <!-- The 3.0 implementation had already replaced this constructor before package validation was enabled. -->
+    <Suppression>
+        <DiagnosticId>CP0002</DiagnosticId>
+        <Target>M:idunno.Authentication.Basic.ValidateCredentialsContext.#ctor(Microsoft.AspNetCore.Http.HttpContext,Microsoft.AspNetCore.Authentication.AuthenticationScheme,idunno.Authentication.Basic.BasicAuthenticationOptions)</Target>
+        <Left>lib/netstandard2.0/idunno.Authentication.Basic.dll</Left>
+        <Right>lib/netstandard2.0/idunno.Authentication.Basic.dll</Right>
+        <IsBaselineSuppression>true</IsBaselineSuppression>
+    </Suppression>
+    <Suppression>
+        <DiagnosticId>CP0002</DiagnosticId>
+        <Target>M:idunno.Authentication.Basic.ValidateCredentialsContext.#ctor(Microsoft.AspNetCore.Http.HttpContext,Microsoft.AspNetCore.Authentication.AuthenticationScheme,idunno.Authentication.Basic.BasicAuthenticationOptions)</Target>
+        <Left>lib/net6.0/idunno.Authentication.Basic.dll</Left>
+        <Right>lib/net6.0/idunno.Authentication.Basic.dll</Right>
+        <IsBaselineSuppression>true</IsBaselineSuppression>
+    </Suppression>
+    <Suppression>
+        <DiagnosticId>CP0002</DiagnosticId>
+        <Target>M:idunno.Authentication.Basic.ValidateCredentialsContext.#ctor(Microsoft.AspNetCore.Http.HttpContext,Microsoft.AspNetCore.Authentication.AuthenticationScheme,idunno.Authentication.Basic.BasicAuthenticationOptions)</Target>
+        <Left>lib/net8.0/idunno.Authentication.Basic.dll</Left>
+        <Right>lib/net8.0/idunno.Authentication.Basic.dll</Right>
+        <IsBaselineSuppression>true</IsBaselineSuppression>
+    </Suppression>
+</Suppressions>

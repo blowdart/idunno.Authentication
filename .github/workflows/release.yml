@@ -1,117 +1,113 @@
-name: Release Build, Test, Sign, Publish
+name: Release
 on:
-  workflow_dispatch:
-    inputs:
-      perform_sign:
-        description: 'Sign'
-        type: boolean
-        required: true
-        default: true
-      perform_publish:
-        description: 'Release to nuget'
-        type: boolean
-        required: true
-        default: true
+  push:
+    tags:
+      - 'v*.*.*'
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
 
 env:
   DOTNET_NOLOGO: true
   DOTNET_GENERATE_ASPNET_CERTIFICATE: false
   DOTNET_SKIP_FIRST_TIME_EXPERIENCE: true
   DOTNET_CLI_TELEMETRY_OPTOUT: true
-  OUTPUT_DIRECTORY: ${{ github.workspace}}/nupkgs
+  OUTPUT_DIRECTORY: .artifacts/release-assets
 
 permissions:
   contents: read
 
 jobs:
+  coherency:
+    name: Check coherency
+    if: github.event.created && !github.event.deleted
+    runs-on: ubuntu-latest
+    steps:
+    - name: Harden Runner
+      uses: step-security/harden-runner@2729a7c62761011636927c1fdd6ae297c79cf96c # v2.24.1
+      with:
+        egress-policy: audit
+
+    - name: Checkout repository
+      uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      with:
+        fetch-depth: 0 # avoid shallow clone so tag validation can do its work.
+        persist-credentials: false
+
+    # Verifies the tag's SSH signature against .ssh-allowed-signers.
+    - name: Validate pushed tag
+      uses: lfreleng-actions/tag-validate-action@0f6cfc3bec38914de7d84e740fe89eac76a3ab97 # v1.4.0
+      with:
+        require_type: semver
+        require_signed: ssh
+        require_owner: blowdart
+        reject_development: true
+        token: ${{ secrets.GITHUB_TOKEN }}
+
+    - name: Setup .NET SDK
+      uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+      with:
+        global-json-file: global.json
+
+    - name: Check coherence
+      run: dotnet run .build/CoherenceChecks.cs
+
   build:
+    needs: coherency
+    uses: $/.github/workflows/reusable-build-test-pack.yml
+    with:
+      public_release: true
+      perform_sign: true
+      perform_publish: true
     permissions:
       attestations: write
       contents: read
       id-token: write
-
-    name: Build pre-release
-    runs-on: ubuntu-latest
-    steps:
-    - name: Harden Runner
-      uses: step-security/harden-runner@46b06cea07f9e64621fdf066ba77ac6915163d43 # v2.22.3
-      with:
-        egress-policy: audit
-
-    - name: 'Checkout repository'
-      uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      with:
-        fetch-depth: 0 # avoid shallow clone so nbgv can do its work.
-        persist-credentials: false
- 
-    - name: 'Setup .NET SDK'
-      uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
-      with:
-        dotnet-version: | 
-          6.0.x
-          7.0.x
-          8.0.x
-          9.0.x
-          10.0.x
-
-    - name: 'Build'
-      run: dotnet build --configuration Release --property:PublicRelease=true
-
-    - name: 'Test'
-      run: dotnet test --configuration Release --no-build --property:PublicRelease=true
-
-    - name: 'Pack release'
-      run: dotnet pack --configuration Release --no-build --output ${OUTPUT_DIRECTORY} --property:PublicRelease=true
-
-    - name: 'Extract SBOMs'
-      shell: pwsh
-      run: > 
-        Get-ChildItem -Path ${env:OUTPUT_DIRECTORY} -Filter *.nupkg -Force | ForEach-Object { 
-          Expand-Archive $_.FullName "$($_.DirectoryName)/$($_.Basename)" -Force 
-          Copy-Item "$($_.DirectoryName)/$($_.Basename)/_manifest/spdx_2.2/manifest.spdx.json" -Destination "${env:OUTPUT_DIRECTORY}/$($_.Basename).spdx.json"
-          Copy-Item "$($_.DirectoryName)/$($_.Basename)/_manifest/spdx_2.2/manifest.spdx.json.sha256" -Destination "${env:OUTPUT_DIRECTORY}/$($_.Basename).spdx.json.sha256"
-          Remove-Item "$($_.DirectoryName)/$($_.Basename)" -Force -Recurse }
-
-    - name: Upload unsigned nupkgs to artifacts
-      id: upload
-      uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-      with:
-        name: build-artifacts
-        path: ${{ env.OUTPUT_DIRECTORY }}/*
-        retention-days: 7
-
-    - name: Attest build artifacts
-      uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
-      with:
-        subject-name: build-artifacts
-        subject-digest: sha256:${{ steps.upload.outputs.artifact-digest }}
 
   sign:
     name: Sign
     needs: build
     runs-on: windows-latest
-    if:  ${{ inputs.perform_sign }} 
     environment: release
+    env:
+      UNSIGNED_DIRECTORY: .artifacts/build-artifacts
+      BINARY_DIRECTORY: .artifacts/package-binaries
     permissions:
       attestations: write
       contents: read
       id-token: write
 
     steps:
+    - name: Harden Runner
+      uses: step-security/harden-runner@2729a7c62761011636927c1fdd6ae297c79cf96c # v2.24.1
+      with:
+        egress-policy: audit
+
+    - name: Checkout release tooling
+      uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      with:
+        path: source
+        persist-credentials: false
+
     - name: 'Setup .NET SDK'
       uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+      with:
+        global-json-file: source/global.json
 
-    - name: 'Install Sign CLI'
-      run: dotnet tool install --tool-path ./sign --prerelease sign
+    # Sign CLI is pinned in .config/dotnet-tools.json so Dependabot tracks it.
+    - name: 'Restore Sign CLI'
+      working-directory: source
+      run: dotnet tool restore
 
     - name: 'Gather nupkgs from build output'
       uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
       with:
         name: build-artifacts
-        path : ${{ env.OUTPUT_DIRECTORY }}
+        path: ${{ env.UNSIGNED_DIRECTORY }}
 
     - name: Authenticate to Azure
-      uses: azure/login@a641126d1b8aa4d1fa005f4f92df94a3a4c4c906 # 3.1.0
+      uses: azure/login@dd104cccd42cbd608de2c6d3d0c5822097a29b4e # v3.1.1
       with:
         client-id: ${{ secrets.AZURE_CLIENT_ID }}
         tenant-id: ${{ secrets.AZURE_TENANT_ID }}
@@ -119,60 +115,115 @@ jobs:
 
     - name: Sign
       shell: pwsh
+      working-directory: source
+      env:
+        AZURE_KEY_VAULT_URL: ${{ secrets.AZURE_KEY_VAULT_URL }}
+        AZURE_KEY_VAULT_CERTIFICATE: ${{ secrets.AZURE_KEY_VAULT_CERTIFICATE }}
       run: >
-        ./sign/sign code azure-key-vault *.nupkg 
-        --base-directory ${env:OUTPUT_DIRECTORY} 
-        --azure-key-vault-url "${{ secrets.AZURE_KEY_VAULT_URL }}" 
-        --azure-key-vault-certificate "${{ secrets.AZURE_KEY_VAULT_CERTIFICATE }}"
+        dotnet tool run sign code azure-key-vault '*.nupkg'
+        --base-directory "$env:GITHUB_WORKSPACE/$env:UNSIGNED_DIRECTORY"
+        --azure-key-vault-url "$env:AZURE_KEY_VAULT_URL"
+        --azure-key-vault-certificate "$env:AZURE_KEY_VAULT_CERTIFICATE"
+        --azure-credential-type azure-cli
 
-    - name: Upload signed nupkgs to artifacts
+    - name: Verify package signatures
+      shell: pwsh
+      run: |
+        $packages = @(Get-ChildItem -LiteralPath $env:UNSIGNED_DIRECTORY -File -Filter *.nupkg)
+        if ($packages.Count -eq 0) { throw "No signed NuGet packages found." }
+        dotnet nuget verify --all $packages.FullName
+
+    - name: Stage signed packages, their DLLs, and embedded SBOMs
+      shell: pwsh
+      run: |
+        ./source/.build/Export-ReleaseAssets.ps1 -PackageDirectory $env:UNSIGNED_DIRECTORY -OutputDirectory $env:OUTPUT_DIRECTORY `
+          -BinaryDirectory $env:BINARY_DIRECTORY -ReleaseTag $env:GITHUB_REF_NAME
+        Copy-Item -LiteralPath "$env:UNSIGNED_DIRECTORY/release-notes.md" -Destination $env:OUTPUT_DIRECTORY
+
+    - name: Attest signed packages, DLLs, and SBOMs
+      uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+      with:
+        subject-path: |
+          ${{ env.OUTPUT_DIRECTORY }}/*.nupkg
+          ${{ env.OUTPUT_DIRECTORY }}/*.json
+          ${{ env.BINARY_DIRECTORY }}/**/*.dll
+
+    - name: Upload signed packages and SBOMs
       uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-      id: upload
       with:
         name: signed-artifacts
-        path: ${{env.OUTPUT_DIRECTORY}}/*
+        path: ${{ env.OUTPUT_DIRECTORY }}/*
+        include-hidden-files: true
+        if-no-files-found: error
         retention-days: 7
-
-    - name: Attest signed artifacts
-      uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
-      with:
-        subject-name: signed-artifacts
-        subject-digest: sha256:${{ steps.upload.outputs.artifact-digest }}
 
   publish:
     name: Publish
     needs: sign
     runs-on: ubuntu-latest
     environment: publish
-    if:  ${{ inputs.perform_publish }}
     permissions:
+      contents: read
       id-token: write
     steps:
     - name: 'Harden Runner'
-      uses: step-security/harden-runner@46b06cea07f9e64621fdf066ba77ac6915163d43 # v2.22.3
+      uses: step-security/harden-runner@2729a7c62761011636927c1fdd6ae297c79cf96c # v2.24.1
       with:
         egress-policy: audit
 
     - name: 'Setup .NET SDK'
       uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+      with:
+        dotnet-version: 10.0.x
 
     - name: 'Gather nupkgs from sign output'
       uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
       with:
         name: signed-artifacts
-        path : ${{ env.OUTPUT_DIRECTORY }}
+        path: ${{ env.OUTPUT_DIRECTORY }}
 
     - name: Authenticate to nuget
-      uses: NuGet/login@8d196754b4036150537f80ac539e15c2f1028841 # v1.0.0
+      uses: NuGet/login@8d196754b4036150537f80ac539e15c2f1028841 # v1.2.0
       id: nugetlogin
       with:
-        user: ${{secrets.NUGET_USERNAME}}
+        user: ${{ secrets.NUGET_USERNAME }}
 
-      # Use --skip-duplicate to prevent errors if a package with the same version already exists.
-      # This allows a retory of a failed workflow, already published packages will be skipped without error.
     - name: Publish NuGet packages
       shell: pwsh
-      run: >
-        foreach($file in (Get-ChildItem "${env:NUPKG_DIRECTORY}" -Recurse -Filter *.nupkg)) {
-          dotnet nuget push $file --api-key "${{ steps.nugetlogin.outputs.NUGET_API_KEY }}" --source https://api.nuget.org/v3/index.json --skip-duplicate
+      env:
+        NUGET_API_KEY: ${{ steps.nugetlogin.outputs.NUGET_API_KEY }}
+      run: |
+        $packages = @(Get-ChildItem -LiteralPath $env:OUTPUT_DIRECTORY -File -Filter *.nupkg)
+        if ($packages.Count -eq 0) { throw "No signed NuGet packages found." }
+        foreach ($file in $packages) {
+          dotnet nuget push $file.FullName --api-key "$env:NUGET_API_KEY" --source https://api.nuget.org/v3/index.json --skip-duplicate
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
         }
+
+  create-release:
+    name: Create GitHub release
+    needs: publish
+    runs-on: ubuntu-latest
+    environment: publish
+    permissions:
+      contents: write
+    steps:
+    - name: Harden Runner
+      uses: step-security/harden-runner@2729a7c62761011636927c1fdd6ae297c79cf96c # v2.24.1
+      with:
+        egress-policy: audit
+
+    - name: Download signed release assets
+      uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+      with:
+        name: signed-artifacts
+        path: ${{ env.OUTPUT_DIRECTORY }}
+
+    - name: Publish release notes, packages, and SBOMs
+      working-directory: ${{ env.OUTPUT_DIRECTORY }}
+      env:
+        GH_TOKEN: ${{ github.token }}
+        GH_REPO: ${{ github.repository }}
+      run: >
+        gh release create "$GITHUB_REF_NAME" --verify-tag --title "$GITHUB_REF_NAME"
+        --notes-file release-notes.md *.nupkg *.cdx.json *.spdx.json *.spdx.json.sha256

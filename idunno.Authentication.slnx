@@ -1,0 +1,90 @@
+<Solution>
+  <Configurations>
+    <BuildType Name="CodeQL" />
+    <BuildType Name="Debug" />
+    <BuildType Name="Release" />
+  </Configurations>
+  <Folder Name="/.build/">
+    <File Path=".build/CoherenceChecks.cs" />
+    <File Path=".build/Directory.Build.props" />
+    <File Path=".build/Export-ReleaseAssets.ps1" />
+    <File Path=".build/ExtractReleaseNotes.cs" />
+    <File Path=".build/New-PackageSboms.ps1" />
+    <File Path=".build/package-lock.json" />
+    <File Path=".build/package.json" />
+    <File Path=".build/requirements.in" />
+    <File Path=".build/requirements.txt" />
+    <File Path=".build/Test-BasicPackage.ps1" />
+    <File Path=".build/Validate-CycloneDx.mjs" />
+  </Folder>
+  <Folder Name="/.build/Basic.PackageSmoke/">
+    <File Path=".build/Basic.PackageSmoke/Basic.PackageSmoke.csproj" />
+    <File Path=".build/Basic.PackageSmoke/Program.cs" />
+  </Folder>
+  <Folder Name="/.config/">
+    <File Path=".config/dotnet-tools.json" />
+  </Folder>
+  <Folder Name="/.github/">
+    <File Path=".github/CODEOWNERS" />
+    <File Path=".github/CONTRIBUTING.md" />
+    <File Path=".github/dependabot.yml" />
+    <File Path=".github/PULL_REQUEST_TEMPLATE.md" />
+  </Folder>
+  <Folder Name="/.github/ISSUE_TEMPLATE/">
+    <File Path=".github/ISSUE_TEMPLATE/Bug_report.md" />
+    <File Path=".github/ISSUE_TEMPLATE/Feature_request.md" />
+  </Folder>
+  <Folder Name="/.github/workflows/">
+    <File Path=".github/workflows/actions-security-analysis.yml" />
+    <File Path=".github/workflows/ci-build.yml" />
+    <File Path=".github/workflows/codeql-analysis.yml" />
+    <File Path=".github/workflows/dependency-review.yml" />
+    <File Path=".github/workflows/prerelease.yml" />
+    <File Path=".github/workflows/release.yml" />
+    <File Path=".github/workflows/reusable-build-test-pack.yml" />
+  </Folder>
+  <Folder Name="/samples/">
+    <Project Path="samples/idunno.Authentication.Basic.Sample/idunno.Authentication.Basic.Sample.csproj">
+      <Build Solution="CodeQL|*" Project="false" />
+    </Project>
+    <Project Path="samples/idunno.Authentication.SharedKey.Sample/idunno.Authentication.SharedKey.Sample.csproj">
+      <Build Solution="CodeQL|*" Project="false" />
+    </Project>
+  </Folder>
+  <Folder Name="/Solution Items/">
+    <File Path=".editorconfig" />
+    <File Path=".gitattributes" />
+    <File Path=".gitignore" />
+    <File Path=".ssh-allowed-signers" />
+    <File Path="CHANGELOG.md" />
+    <File Path="Directory.Build.props" />
+    <File Path="Directory.Packages.props" />
+    <File Path="exclusion.dic" />
+    <File Path="global.json" />
+    <File Path="key.snk" />
+    <File Path="license.txt" />
+    <File Path="nuget.config" />
+    <File Path="README.md" />
+    <File Path="SECURITY.md" />
+    <File Path="version.json" />
+  </Folder>
+  <Folder Name="/src/">
+    <File Path="src/Directory.Build.props" />
+    <File Path="src/icon.png" />
+    <Project Path="src/idunno.Authentication.Basic/idunno.Authentication.Basic.csproj" />
+    <Project Path="src/idunno.Authentication.Certificate/idunno.Authentication.Certificate.csproj" />
+    <Project Path="src/idunno.Authentication.SharedKey/idunno.Authentication.SharedKey.csproj" />
+  </Folder>
+  <Folder Name="/test/">
+    <File Path="test/Directory.Build.props" />
+    <Project Path="test/idunno.Authentication.Basic.Test/idunno.Authentication.Basic.Test.csproj">
+      <Build Solution="CodeQL|*" Project="false" />
+    </Project>
+    <Project Path="test/idunno.Authentication.Certificate.Test/idunno.Authentication.Certificate.Test.csproj">
+      <Build Solution="CodeQL|*" Project="false" />
+    </Project>
+    <Project Path="test/idunno.Authentication.SharedKey.Test/idunno.Authentication.SharedKey.Test.csproj">
+      <Build Solution="CodeQL|*" Project="false" />
+    </Project>
+  </Folder>
+</Solution>

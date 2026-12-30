@@ -1,0 +1,153 @@
+# Release and prerelease call this workflow so they use the same build, tests,
+# packaging, and SBOM checks. It produces unsigned packages; the callers own
+# signing, publishing, and GitHub release creation.
+name: Build Unsigned NuGet Packages
+
+on:
+  workflow_call:
+    inputs:
+      public_release:
+        type: boolean
+        required: true
+      # The callers pass their intent so an invalid combination fails before building.
+      perform_sign:
+        type: boolean
+        required: true
+      perform_publish:
+        type: boolean
+        required: true
+
+permissions:
+  contents: read
+
+env:
+  DOTNET_NOLOGO: true
+  DOTNET_GENERATE_ASPNET_CERTIFICATE: false
+  DOTNET_CLI_TELEMETRY_OPTOUT: '1'
+  TESTINGPLATFORM_TELEMETRY_OPTOUT: '1'
+  OUTPUT_DIRECTORY: .artifacts/packages
+  ASSET_DIRECTORY: .artifacts/release-assets
+
+jobs:
+  build:
+    name: Build, Test, and Pack
+    runs-on: ubuntu-latest
+    permissions:
+      attestations: write
+      contents: read
+      id-token: write
+    steps:
+    - name: Harden Runner
+      uses: step-security/harden-runner@2729a7c62761011636927c1fdd6ae297c79cf96c # v2.24.1
+      with:
+        egress-policy: audit
+
+    - name: Validate release options
+      if: inputs.perform_publish && !inputs.perform_sign
+      run: |
+        echo "::error::Publishing requires signing. Enable signing or disable publishing."
+        exit 1
+
+    - name: Checkout repository
+      uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      with:
+        fetch-depth: 0 # Nerdbank.GitVersioning requires history.
+        persist-credentials: false
+
+    - name: Setup .NET SDK
+      uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+      with:
+        global-json-file: global.json
+
+    - name: Build
+      env:
+        PUBLIC_RELEASE: ${{ inputs.public_release }}
+      run: dotnet build --configuration Release "-p:PublicRelease=$PUBLIC_RELEASE"
+
+    - name: Test
+      id: test
+      run: >
+        dotnet test --configuration Release --no-build --minimum-expected-tests 116
+        --results-directory .artifacts/test-results --results-directory-layout per-module
+        -- --report-trx
+
+    - name: Upload test results
+      if: ${{ !cancelled() && (steps.test.outcome == 'success' || steps.test.outcome == 'failure') }}
+      uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+      with:
+        name: release-test-results
+        path: .artifacts/test-results/**/*.trx
+        include-hidden-files: true
+        if-no-files-found: ${{ steps.test.outcome == 'success' && 'error' || 'ignore' }}
+        retention-days: 7
+
+    # SBOM tools are pinned in manifests Dependabot watches: CycloneDX .NET in .config/dotnet-tools.json,
+    # the CycloneDX validator in .build/package.json, the SPDX validator in .build/requirements.txt,
+    # and Syft via the download-syft action's default version.
+    - name: Setup Node.js
+      uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+      with:
+        node-version: 24
+        package-manager-cache: false
+
+    - name: Setup Python
+      uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+      with:
+        python-version: '3.14'
+
+    - name: Install SBOM tools
+      run: |
+        set -euo pipefail
+        dotnet tool restore
+        npm ci --prefix .build --ignore-scripts --no-audit --no-fund
+        python -m venv "$RUNNER_TEMP/spdx-tools"
+        "$RUNNER_TEMP/spdx-tools/bin/python" -m pip install --quiet --require-hashes --no-deps -r .build/requirements.txt
+
+    - name: Install Syft
+      id: syft
+      uses: anchore/sbom-action/download-syft@dfcb83b97731532d72be422cbc51ee64adb6fd56 # v0.24.4
+
+    - name: Generate and validate per-framework SBOMs
+      shell: pwsh
+      env:
+        PUBLIC_RELEASE: ${{ inputs.public_release }}
+        SYFT: ${{ steps.syft.outputs.cmd }}
+      run: |
+        ./.build/New-PackageSboms.ps1 -OutputDirectory "$env:RUNNER_TEMP/sboms" -Syft $env:SYFT `
+          -SpdxValidator "$env:RUNNER_TEMP/spdx-tools/bin/pyspdxtools" -PublicRelease:($env:PUBLIC_RELEASE -eq 'true')
+
+    - name: Pack
+      env:
+        PUBLIC_RELEASE: ${{ inputs.public_release }}
+      run: >
+        dotnet pack --configuration Release --no-build --output "$OUTPUT_DIRECTORY"
+        "-p:PublicRelease=$PUBLIC_RELEASE" "-p:ReleaseSbomDirectory=$RUNNER_TEMP/sboms"
+
+    - name: Stage unsigned packages and SBOMs
+      shell: pwsh
+      env:
+        PUBLIC_RELEASE: ${{ inputs.public_release }}
+      run: |
+        $options = @{}
+        if ($env:PUBLIC_RELEASE -eq 'true') { $options.ReleaseTag = $env:GITHUB_REF_NAME }
+        ./.build/Export-ReleaseAssets.ps1 -PackageDirectory $env:OUTPUT_DIRECTORY -OutputDirectory $env:ASSET_DIRECTORY @options
+
+    - name: Extract release notes from the changelog
+      if: inputs.public_release
+      run: dotnet run .build/ExtractReleaseNotes.cs -- --output-file "$ASSET_DIRECTORY/release-notes.md"
+
+    - name: Upload unsigned NuGet packages and SBOMs
+      id: upload
+      uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+      with:
+        name: build-artifacts
+        path: ${{ env.ASSET_DIRECTORY }}/*
+        include-hidden-files: true
+        if-no-files-found: error
+        retention-days: 7
+
+    - name: Attest build artifacts
+      uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+      with:
+        subject-name: build-artifacts
+        subject-digest: sha256:${{ steps.upload.outputs.artifact-digest }}

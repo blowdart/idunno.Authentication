@@ -22,11 +22,6 @@ using Microsoft.Net.Http.Headers;
 
 namespace idunno.Authentication.SharedKey.Test
 {
-#if (DEBUG)
-    // As Chris, in his infinite wisdom decided that HttpMessage wasn't good enough for ASP.NET inbound requests we ought to validate
-    // expectations around the mapping of HttpMessage to HttpRequestMessage. Thanks @Tratcher!
-    // These checks will only run in debug compiles as they're validating internal APIs, and debug wrapping allows us to avoid unnecessary
-    // public classes and friend assembly attributes.
     public class CanonicalizationTests
     {
         [Fact]
@@ -58,7 +53,7 @@ namespace idunno.Authentication.SharedKey.Test
             var httpRequestMessage = new HttpRequestMessage(HttpMethod.Get, "https://localhost/path/path with space/resource?a=1&a=2&b=1&A=3&c");
             {
                 httpRequestMessage.Content = new StringContent("content");
-                httpResponseMessage = await httpClient.SendAsync(httpRequestMessage);
+                httpResponseMessage = await httpClient.SendAsync(httpRequestMessage, TestContext.Current.CancellationToken);
             };
 
             Assert.Single(clientSignatures);
@@ -300,5 +295,4 @@ namespace idunno.Authentication.SharedKey.Test
             return host;
         }
     }
-#endif
 }

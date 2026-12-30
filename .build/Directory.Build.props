@@ -1,0 +1,11 @@
+<Project>
+  <!-- Deliberately does not import the repository Directory.Build.props: the release scripts
+       and smoke test are tooling, not shipped code, so they skip strong naming and the
+       library analyzer and code style enforcement. Matches idunno.Bluesky. -->
+  <PropertyGroup>
+    <ManagePackageVersionsCentrally>false</ManagePackageVersionsCentrally>
+    <NoWarn>$(NoWarn);CA1303;CA1050</NoWarn>
+    <NoError>$(NoError);CA1303;CA1050</NoError>
+    <WarningsNotAsErrors>CA1303;CA1050</WarningsNotAsErrors>
+  </PropertyGroup>
+</Project>

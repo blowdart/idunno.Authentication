@@ -1,0 +1,3 @@
+# SPDX validation for release SBOMs. Regenerate requirements.txt with:
+# pip-compile --allow-unsafe --generate-hashes --strip-extras --output-file=.build/requirements.txt .build/requirements.in
+spdx-tools==0.8.5

@@ -13,16 +13,19 @@
         <NuspecBasePath>$(MSBuildProjectDirectory)</NuspecBasePath>
     </PropertyGroup>
 
-    <PropertyGroup Condition="'$(Configuration)' != 'CodeQL'">
-        <GeneratePackageOnBuild>true</GeneratePackageOnBuild>
-    </PropertyGroup>
-
     <PropertyGroup>
         <ImplicitUsings>enable</ImplicitUsings>
-        <LangVersion>latest</LangVersion>
-        <EnableNETAnalyzers>true</EnableNETAnalyzers>
-        <EnforceCodeStyleInBuild>true</EnforceCodeStyleInBuild>
     </PropertyGroup>
+
+    <PropertyGroup Condition="'$(Configuration)' != 'CodeQL'">
+        <EnablePackageValidation>true</EnablePackageValidation>
+        <PackageValidationBaselineVersion>2.4.0</PackageValidationBaselineVersion>
+    </PropertyGroup>
+
+    <!-- These assets were already removed after the 2.4.0 release. -->
+    <ItemGroup>
+        <PackageValidationBaselineFrameworkToIgnore Include="netcoreapp3.0;netcoreapp3.1;net5.0;net7.0" />
+    </ItemGroup>
 
     <ItemGroup Condition="'$(Configuration)' != 'CodeQL'">
         <PackageReference Include="DotNet.ReproducibleBuilds" PrivateAssets="All" />
@@ -45,6 +48,11 @@
     <ItemGroup>
         <None Include="$(PackageIconFullPath)" Pack="true" PackagePath="\"/>
         <None Include="$(PackageReadMeFullPath)" Pack="true" PackagePath="\"/>
+    </ItemGroup>
+
+    <ItemGroup Condition="'$(Configuration)' == 'Release' and '$(ReleaseSbomDirectory)' != ''">
+        <None Include="$(ReleaseSbomDirectory)/$(MSBuildProjectName)/**/*.json"
+              Pack="true" PackagePath="sbom/%(RecursiveDir)%(Filename)%(Extension)" />
     </ItemGroup>
 
     <ItemGroup>

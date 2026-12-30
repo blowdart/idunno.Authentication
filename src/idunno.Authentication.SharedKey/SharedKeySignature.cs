@@ -42,9 +42,7 @@ namespace idunno.Authentication.SharedKey
         /// <returns>A SHA256 HMAC</returns>
         private static byte[] CalculateHmac256(byte[] key, string plainText)
         {
-            using HashAlgorithm hashAlgorithm = new HMACSHA256(key);
-            byte[] messageBuffer = new UTF8Encoding(false).GetBytes(plainText);
-            return hashAlgorithm.ComputeHash(messageBuffer);
+            return HMACSHA256.HashData(key, Encoding.UTF8.GetBytes(plainText));
         }
     }
 }

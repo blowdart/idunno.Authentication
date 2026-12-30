@@ -1,0 +1,16 @@
+{
+  "version": 1,
+  "isRoot": true,
+  "tools": {
+    "cyclonedx": {
+      "version": "6.3.2",
+      "commands": ["dotnet-CycloneDX"],
+      "rollForward": false
+    },
+    "sign": {
+      "version": "0.9.1-beta.26622.4",
+      "commands": ["sign"],
+      "rollForward": false
+    }
+  }
+}

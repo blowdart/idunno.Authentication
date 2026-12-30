@@ -17,20 +17,19 @@ permissions:
 env:
   DOTNET_GENERATE_ASPNET_CERTIFICATE: false
   DOTNET_SKIP_FIRST_TIME_EXPERIENCE: true
-  COVERAGE_REPORT: ${{ github.workspace}}/coveragereport
+  TESTINGPLATFORM_TELEMETRY_OPTOUT: '1'
 
 jobs:
   build:
-    name: Build and Test
+    name: Build and Test (.NET ${{ matrix.runtime }})
     runs-on: ubuntu-latest
-    permissions:
-      contents: read
-      issues: read
-      pull-requests: write
-      checks: write
+    strategy:
+      fail-fast: false
+      matrix:
+        runtime: ['10', '11']
     steps:
     - name: 'Harden Runner'
-      uses: step-security/harden-runner@46b06cea07f9e64621fdf066ba77ac6915163d43 # v2.22.3
+      uses: step-security/harden-runner@2729a7c62761011636927c1fdd6ae297c79cf96c # v2.24.1
       with:
         egress-policy: audit
 
@@ -42,45 +41,74 @@ jobs:
  
     - name: 'Setup .NET SDK'
       uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+      env:
+        # Keep runtime roll-forward independent of versions preinstalled on the runner.
+        DOTNET_INSTALL_DIR: ${{ runner.temp }}/dotnet
       with:
-        dotnet-version: | 
-          10.0.x
-          9.0.x
-          8.0.x
-          7.0.x
-          6.0.x
+        global-json-file: global.json
+        dotnet-version: ${{ matrix.runtime == '11' && '11.0.x' || '' }}
 
     - name: 'Restore external dependencies'
-      run: dotnet restore
+      run: dotnet restore -p:PublicRelease=false
 
     - name: 'Build'
-      id: build
-      run: dotnet build --configuration Debug --no-restore
-
-    - name: Upload Build Artifacts
-      uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-      with:
-        name: build-artifacts
-        path: |
-          src/**/idunno.*.nupkg
-          src/**/idunno.*.dll
-          src/**/idunno.*.deps.json
-          src/**/idunno.*.xml
-        retention-days: 5
+      run: dotnet build --configuration Debug --no-restore -p:PublicRelease=false
 
     - name: 'Test'
       id: test
-      run: dotnet test --no-build --restore --collect:"XPlat Code Coverage" --logger junit --settings .runsettings
-
-    - name: Publish Test Results
-      uses: EnricoMi/publish-unit-test-result-action@7622c5bf3d112a72ab4fa3951c2aa5723d8ab92d # v2.25.0
-      if: always()
-      with:
-        files: "test/**/TestResults.xml"
+      env:
+        DOTNET_ROLL_FORWARD: ${{ matrix.runtime == '11' && 'LatestMajor' || 'Minor' }}
+      run: >
+        dotnet test --no-build --minimum-expected-tests 116
+        --results-directory .artifacts/test-results --results-directory-layout per-module
+        -- --report-trx --coverage --coverage-output-format cobertura
 
     - name: Upload Test Artifacts
+      if: ${{ !cancelled() && (steps.test.outcome == 'success' || steps.test.outcome == 'failure') }}
       uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
       with:
-        name: test-results
-        path: "test/**/TestResults.xml"
+        name: test-results-net${{ matrix.runtime }}
+        path: .artifacts/test-results/
+        include-hidden-files: true
+        if-no-files-found: ${{ steps.test.outcome == 'success' && 'error' || 'ignore' }}
         retention-days: 5
+
+    - name: 'Pack'
+      if: matrix.runtime == '10'
+      run: dotnet pack --configuration Debug --no-build --output .artifacts/packages -p:PublicRelease=false
+
+    - name: Upload NuGet Packages
+      if: matrix.runtime == '10'
+      uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+      with:
+        name: nuget-packages
+        path: .artifacts/packages/*.nupkg
+        include-hidden-files: true
+        if-no-files-found: error
+        retention-days: 5
+
+  basic-package-smoke:
+    name: Basic .NET Standard Package Smoke Test
+    needs: build
+    runs-on: windows-latest
+    steps:
+    - uses: step-security/harden-runner@2729a7c62761011636927c1fdd6ae297c79cf96c # v2.24.1
+      with:
+        egress-policy: audit
+
+    - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      with:
+        persist-credentials: false
+
+    - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+      with:
+        global-json-file: global.json
+
+    - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+      with:
+        name: nuget-packages
+        path: .artifacts/packages
+
+    - name: Run package smoke test
+      shell: pwsh
+      run: ./.build/Test-BasicPackage.ps1 -PackageDirectory .artifacts/packages

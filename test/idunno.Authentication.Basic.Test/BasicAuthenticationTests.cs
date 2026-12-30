@@ -60,7 +60,7 @@ namespace idunno.Authentication.Basic.Test
         public async Task NormalRequestPassesThrough()
         {
             using var server = await CreateServer(new BasicAuthenticationOptions());
-            var response = await server.CreateClient().GetAsync("https://example.com/");
+            var response = await server.CreateClient().GetAsync("https://example.com/", TestContext.Current.CancellationToken);
 
             Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         }
@@ -79,7 +79,7 @@ namespace idunno.Authentication.Basic.Test
         public async Task ProtectedPathReturnsUnauthorizedWithWWWAuthenticateHeaderAndScheme()
         {
             using var server = await CreateServer(new BasicAuthenticationOptions());
-            var response = await server.CreateClient().GetAsync("https://example.com/unauthorized");
+            var response = await server.CreateClient().GetAsync("https://example.com/unauthorized", TestContext.Current.CancellationToken);
 
             Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
         }
@@ -97,7 +97,7 @@ namespace idunno.Authentication.Basic.Test
         public async Task ForbiddenPathReturnsForbiddenStatus()
         {
             var server = await CreateServer(new BasicAuthenticationOptions());
-            using var response = await server.CreateClient().GetAsync("https://example.com/forbidden");
+            using var response = await server.CreateClient().GetAsync("https://example.com/forbidden", TestContext.Current.CancellationToken);
 
             Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);
         }
@@ -106,7 +106,7 @@ namespace idunno.Authentication.Basic.Test
         public async Task ChallengePathReturnsUnauthorizedWithWWWAuthenticateHeaderAndSchemeWhenNoAuthenticateHeaderIsPresent()
         {
             var server = await CreateServer(new BasicAuthenticationOptions());
-            using var response = await server.CreateClient().GetAsync("https://example.com/challenge");
+            using var response = await server.CreateClient().GetAsync("https://example.com/challenge", TestContext.Current.CancellationToken);
 
             Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
             Assert.Single(response.Headers.WwwAuthenticate);
@@ -128,7 +128,7 @@ namespace idunno.Authentication.Basic.Test
                 Realm = "realm"
             });
 
-            var response = await server.CreateClient().GetAsync("https://example.com/challenge");
+            var response = await server.CreateClient().GetAsync("https://example.com/challenge", TestContext.Current.CancellationToken);
             Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
             Assert.Single(response.Headers.WwwAuthenticate);
 
@@ -150,7 +150,7 @@ namespace idunno.Authentication.Basic.Test
                 EncodingPreference = EncodingPreference.Utf8
             });
 
-            var response = await server.CreateClient().GetAsync("https://example.com/challenge");
+            var response = await server.CreateClient().GetAsync("https://example.com/challenge", TestContext.Current.CancellationToken);
             Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
             Assert.Single(response.Headers.WwwAuthenticate);
 
@@ -174,7 +174,7 @@ namespace idunno.Authentication.Basic.Test
                 EncodingPreference = EncodingPreference.PreferUtf8
             });
 
-            var response = await server.CreateClient().GetAsync("https://example.com/challenge");
+            var response = await server.CreateClient().GetAsync("https://example.com/challenge", TestContext.Current.CancellationToken);
 
             Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
             Assert.Single(response.Headers.WwwAuthenticate);
@@ -199,7 +199,7 @@ namespace idunno.Authentication.Basic.Test
                 EncodingPreference = EncodingPreference.Latin1
             });
 
-            var response = await server.CreateClient().GetAsync("https://example.com/challenge");
+            var response = await server.CreateClient().GetAsync("https://example.com/challenge", TestContext.Current.CancellationToken);
 
             Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
             Assert.Single(response.Headers.WwwAuthenticate);
@@ -282,7 +282,7 @@ namespace idunno.Authentication.Basic.Test
             using var server = await CreateServer(new BasicAuthenticationOptions
             {
             });
-            var response = await server.CreateClient().GetAsync("http://example.com/challenge");
+            var response = await server.CreateClient().GetAsync("http://example.com/challenge", TestContext.Current.CancellationToken);
 
             Assert.Equal(StatusCodes.Status421MisdirectedRequest, (int)response.StatusCode);
             Assert.Empty(response.Headers.WwwAuthenticate);
@@ -427,7 +427,7 @@ namespace idunno.Authentication.Basic.Test
                 SuppressWWWAuthenticateHeader = true
             });
 
-            var response = await server.CreateClient().GetAsync("https://example.com/challenge");
+            var response = await server.CreateClient().GetAsync("https://example.com/challenge", TestContext.Current.CancellationToken);
 
             Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
             Assert.Empty(response.Headers.WwwAuthenticate);
@@ -465,6 +465,30 @@ namespace idunno.Authentication.Basic.Test
             using var server = await CreateServer(new BasicAuthenticationOptions());
 
             var transaction = await SendAsyncWithRawHeaderValue(server, "https://example.com/challenge", base64EncodedValue);
+
+            Assert.Equal(HttpStatusCode.Unauthorized, transaction.Response.StatusCode);
+        }
+
+        [Fact]
+        public async Task InvalidUtf8IsRejectedWithoutLatin1FallbackWhenEncodingPreferenceIsUtf8()
+        {
+            string base64EncodedValue = Convert.ToBase64String([(byte)'u', (byte)':', 0xC3, 0x28]);
+
+            using var server = await CreateServer(new BasicAuthenticationOptions
+            {
+                EncodingPreference = EncodingPreference.Utf8,
+                Events = new BasicAuthenticationEvents
+                {
+                    OnValidateCredentials = context =>
+                    {
+                        context.Principal = new ClaimsPrincipal(new ClaimsIdentity([new Claim(ClaimTypes.Name, context.Username)], context.Scheme.Name));
+                        context.Success();
+                        return Task.CompletedTask;
+                    }
+                }
+            });
+
+            var transaction = await SendAsyncWithRawHeaderValue(server, "https://example.com/whoami", base64EncodedValue);
 
             Assert.Equal(HttpStatusCode.Unauthorized, transaction.Response.StatusCode);
         }
