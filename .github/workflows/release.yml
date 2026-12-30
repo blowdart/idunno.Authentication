@@ -228,7 +228,20 @@ jobs:
         gh release create "$GITHUB_REF_NAME" --verify-tag --title "$GITHUB_REF_NAME"
         --notes-file release-notes.md *.nupkg *.cdx.json *.spdx.json *.spdx.json.sha256
 
-    # Created last so a failed release doesn't leave an orphaned rel/ branch.
+  # A separate job so "Re-run failed jobs" can retry branch creation without repeating
+  # gh release create. It depends on create-release so a failed release doesn't leave an orphaned rel/ branch.
+  create-release-branch:
+    name: Create release branch
+    needs: create-release
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+    - name: Harden Runner
+      uses: step-security/harden-runner@2729a7c62761011636927c1fdd6ae297c79cf96c # v2.24.1
+      with:
+        egress-policy: audit
+
     - name: Create release branch
       env:
         GH_TOKEN: ${{ github.token }}
