@@ -15,7 +15,6 @@ using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.DependencyInjection;
-using Microsoft.Extensions.Hosting;
 
 namespace idunno.Authentication.Certificate.Test;
 
@@ -36,18 +35,18 @@ public class ClientCertificateAuthenticationTests
         CertificateTypes allowedTypes, string? purpose, bool validatePurpose, HttpStatusCode expectedStatus)
     {
         using var certificate = CreateCertificate(purpose);
-        using var host = await StartHostAsync(certificate, options =>
+        using var server = StartServer(certificate, options =>
         {
             options.AllowedCertificateTypes = allowedTypes;
             options.ValidateCertificateUse = validatePurpose;
         });
-        using var client = host.GetTestClient();
+        using var client = server.CreateClient();
         using var response = await client.GetAsync("https://example.test/", TestContext.Current.CancellationToken);
 
         Assert.Equal(expectedStatus, response.StatusCode);
         if (expectedStatus == HttpStatusCode.OK)
         {
-            Assert.Equal(CertificateName, await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken));
+            Assert.Equal(CertificateName, await response.Content.ReadAsStringAsync());
         }
     }
 
@@ -58,12 +57,12 @@ public class ClientCertificateAuthenticationTests
     public async Task ValidatesCertificateLifetime(int startDays, int endDays, bool validateLifetime, HttpStatusCode expectedStatus)
     {
         using var certificate = CreateCertificate(startDays: startDays, endDays: endDays);
-        using var host = await StartHostAsync(certificate, options =>
+        using var server = StartServer(certificate, options =>
         {
             options.AllowedCertificateTypes = CertificateTypes.SelfSigned;
             options.ValidateValidityPeriod = validateLifetime;
         });
-        using var client = host.GetTestClient();
+        using var client = server.CreateClient();
         using var response = await client.GetAsync("https://example.test/", TestContext.Current.CancellationToken);
 
         Assert.Equal(expectedStatus, response.StatusCode);
@@ -76,7 +75,7 @@ public class ClientCertificateAuthenticationTests
     {
         const string mappedName = "Mapped principal";
         using var certificate = CreateCertificate();
-        using var host = await StartHostAsync(certificate, options =>
+        using var server = StartServer(certificate, options =>
         {
             options.AllowedCertificateTypes = CertificateTypes.SelfSigned;
             options.Events = new CertificateAuthenticationEvents
@@ -98,13 +97,13 @@ public class ClientCertificateAuthenticationTests
                 }
             };
         });
-        using var client = host.GetTestClient();
+        using var client = server.CreateClient();
         using var response = await client.GetAsync("https://example.test/", TestContext.Current.CancellationToken);
 
         Assert.Equal(expectedStatus, response.StatusCode);
         if (accept)
         {
-            Assert.Equal(mappedName, await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken));
+            Assert.Equal(mappedName, await response.Content.ReadAsStringAsync());
         }
     }
 
@@ -114,8 +113,8 @@ public class ClientCertificateAuthenticationTests
     public async Task ChallengesWithoutAnHttpsClientCertificate(string address, bool provideCertificate)
     {
         using var certificate = provideCertificate ? CreateCertificate() : null;
-        using var host = await StartHostAsync(certificate, options => options.AllowedCertificateTypes = CertificateTypes.SelfSigned);
-        using var client = host.GetTestClient();
+        using var server = StartServer(certificate, options => options.AllowedCertificateTypes = CertificateTypes.SelfSigned);
+        using var client = server.CreateClient();
         using var response = await client.GetAsync(address, TestContext.Current.CancellationToken);
 
         Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);
@@ -128,8 +127,8 @@ public class ClientCertificateAuthenticationTests
     public async Task HandlesForwardedCertificatesOnlyWhenConfigured(bool enableForwarding, bool validHeader, HttpStatusCode expectedStatus)
     {
         using var certificate = CreateCertificate();
-        using var host = await StartHostAsync(null, options => options.AllowedCertificateTypes = CertificateTypes.SelfSigned, enableForwarding);
-        using var client = host.GetTestClient();
+        using var server = StartServer(null, options => options.AllowedCertificateTypes = CertificateTypes.SelfSigned, enableForwarding);
+        using var client = server.CreateClient();
         using var request = new HttpRequestMessage(HttpMethod.Get, "https://example.test/");
         request.Headers.Add(CertificateHeader, validHeader ? Convert.ToBase64String(certificate.RawData) : "invalid");
         using var response = await client.SendAsync(request, TestContext.Current.CancellationToken);
@@ -137,26 +136,24 @@ public class ClientCertificateAuthenticationTests
         Assert.Equal(expectedStatus, response.StatusCode);
     }
 
-    private static async Task<IHost> StartHostAsync(
-        X509Certificate2? certificate, Action<CertificateAuthenticationOptions> configure, bool enableForwarding = false)
-    {
-        var host = new HostBuilder().ConfigureWebHost(builder =>
-        {
-            builder.UseTestServer();
-            builder.ConfigureServices(services =>
+    private static TestServer StartServer(
+        X509Certificate2? certificate, Action<CertificateAuthenticationOptions> configure, bool enableForwarding = false) =>
+        // ASP.NET Core 2.3 has no generic host, so the test server hosts the web host directly.
+        new(new WebHostBuilder()
+            .ConfigureServices(services =>
             {
                 services.AddAuthentication(CertificateAuthenticationDefaults.AuthenticationScheme).AddCertificate(configure);
                 if (enableForwarding)
                 {
                     services.AddCertificateHeaderForwarding(options => options.CertificateHeader = CertificateHeader);
                 }
-            });
-            builder.Configure(app =>
+            })
+            .Configure(app =>
             {
                 app.Use((context, next) =>
                 {
                     context.Connection.ClientCertificate = certificate;
-                    return next(context);
+                    return next();
                 });
                 if (enableForwarding)
                 {
@@ -175,20 +172,7 @@ public class ClientCertificateAuthenticationTests
                         await context.ChallengeAsync();
                     }
                 });
-            });
-        }).Build();
-
-        try
-        {
-            await host.StartAsync(TestContext.Current.CancellationToken);
-            return host;
-        }
-        catch
-        {
-            host.Dispose();
-            throw;
-        }
-    }
+            }));
 
     private static X509Certificate2 CreateCertificate(string? purpose = null, int startDays = -1, int endDays = 1)
     {
@@ -201,6 +185,7 @@ public class ClientCertificateAuthenticationTests
 
         DateTimeOffset now = DateTimeOffset.UtcNow;
         using var certificate = request.CreateSelfSigned(now.AddDays(startDays), now.AddDays(endDays));
-        return X509CertificateLoader.LoadCertificate(certificate.RawData);
+        // Reload the public certificate only, as a client certificate presented to the server would be.
+        return new X509Certificate2(certificate.RawData);
     }
 }

@@ -25,14 +25,62 @@ env:
   DOTNET_GENERATE_ASPNET_CERTIFICATE: false
   DOTNET_CLI_TELEMETRY_OPTOUT: '1'
   TESTINGPLATFORM_TELEMETRY_OPTOUT: '1'
-  # Run tests for every target framework, not just net10.0 (see test/Directory.Build.targets).
+  # Let dotnet test run the net6.0, net8.0 and net9.0 test builds, not just net10.0 and net472 (see test/Directory.Build.targets).
   TestAllTargetFrameworks: 'true'
   OUTPUT_DIRECTORY: .artifacts/packages
   ASSET_DIRECTORY: .artifacts/release-assets
 
 jobs:
+  # The netstandard2.0 builds of Basic and Certificate are tested against ASP.NET Core 2.3 on .NET Framework, which needs Windows.
+  test-netframework:
+    name: Test on .NET Framework
+    runs-on: windows-latest
+    permissions:
+      contents: read
+    steps:
+    - name: Harden Runner
+      uses: step-security/harden-runner@2729a7c62761011636927c1fdd6ae297c79cf96c # v2.24.1
+      with:
+        egress-policy: audit
+
+    - name: Checkout repository
+      uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      with:
+        fetch-depth: 0 # Nerdbank.GitVersioning requires history.
+        persist-credentials: false
+
+    - name: Setup .NET SDK
+      uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+      with:
+        global-json-file: global.json
+
+    - name: Build
+      shell: bash
+      env:
+        PUBLIC_RELEASE: ${{ inputs.public_release }}
+      run: dotnet build --configuration Release "-p:PublicRelease=$PUBLIC_RELEASE"
+
+    - name: Test
+      id: test
+      shell: bash
+      run: >
+        dotnet test --configuration Release --no-build --framework net472 --minimum-expected-tests 49
+        --results-directory .artifacts/test-results --results-directory-layout per-module
+        -- --report-trx
+
+    - name: Upload test results
+      if: ${{ !cancelled() && (steps.test.outcome == 'success' || steps.test.outcome == 'failure') }}
+      uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+      with:
+        name: release-test-results-netframework
+        path: .artifacts/test-results/**/*.trx
+        include-hidden-files: true
+        if-no-files-found: ${{ steps.test.outcome == 'success' && 'error' || 'ignore' }}
+        retention-days: 7
+
   build:
     name: Build, Test, and Pack
+    needs: test-netframework
     runs-on: ubuntu-latest
     permissions:
       attestations: write

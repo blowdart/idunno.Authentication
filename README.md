@@ -18,7 +18,7 @@ As digest authentication typically requires passwords to be stored somewhere in 
 
 ## ASP.NET Core versions supported
 
-Basic and Certificate ship `netstandard2.0` assets with ASP.NET Core 2.3 dependencies. Basic and SharedKey also ship assets for .NET 6, 8, 9, and 10; the older assets are retained for existing consumers, not as a promise of runtime servicing. The samples target .NET 10. CI tests Basic and SharedKey on .NET 6, 8, 9 and 10, and also runs the .NET 10 tests on .NET 11.
+Basic and Certificate ship `netstandard2.0` assets with ASP.NET Core 2.3 dependencies. Basic and SharedKey also ship assets for .NET 6, 8, 9, and 10; the older assets are retained for existing consumers, not as a promise of runtime servicing. The samples target .NET 10. CI tests Basic and SharedKey on .NET 6, 8, 9 and 10, tests the `netstandard2.0` builds of Basic and Certificate against ASP.NET Core 2.3 on .NET Framework, and also runs the .NET 10 tests on .NET 11.
 
 See [Contributing](.github/CONTRIBUTING.md#build-and-test-locally) for build, test, and package commands.
 

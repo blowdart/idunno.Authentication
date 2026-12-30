@@ -1,4 +1,9 @@
 <Project Sdk="Microsoft.NET.Sdk">
+    <PropertyGroup>
+        <!-- net472 tests the netstandard2.0 build against ASP.NET Core 2.3 on .NET Framework. -->
+        <TargetFrameworks>net472;$(TargetFrameworks)</TargetFrameworks>
+    </PropertyGroup>
+
     <ItemGroup>
         <ProjectReference Include="..\..\src\idunno.Authentication.Basic\idunno.Authentication.Basic.csproj" />
     </ItemGroup>

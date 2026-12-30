@@ -39,9 +39,9 @@ dotnet test -c Release --no-build
 dotnet pack -c Release --no-build --output .artifacts/packages
 ```
 
-The Basic and SharedKey tests target `net6.0`, `net8.0`, `net9.0` and `net10.0`, so each shipped build is tested on its own runtime. They use xUnit v3 with Microsoft Testing Platform 2, except on `net6.0`, which uses xUnit v3 1.1.0 and Microsoft Testing Platform 1, the last releases supporting .NET 6. The Certificate tests target `net10.0` only.
+The Basic and SharedKey tests target `net6.0`, `net8.0`, `net9.0` and `net10.0`, so each shipped build is tested on its own runtime. They use xUnit v3 with Microsoft Testing Platform 2, except on `net6.0`, which uses xUnit v3 1.1.0 and Microsoft Testing Platform 1, the last releases supporting .NET 6. The Basic and Certificate tests also target `net472`, which tests their `netstandard2.0` builds against ASP.NET Core 2.3 on .NET Framework; the Certificate tests target nothing else, because Certificate only ships for ASP.NET Core 2.3. `net472` is the oldest .NET Framework that xUnit v3 supports.
 
-Every test target is built, but by default `dotnet test` only runs the `net10.0` tests, so you don't need the older runtimes installed. To run every test target, as CI does, install the .NET 6, 8 and 9 ASP.NET Core runtimes and set `TestAllTargetFrameworks` to `true` for both the build and the test run. MSBuild reads it from an environment variable or a `-p:` property:
+Every test target is built, but by default `dotnet test` only runs the `net10.0` tests and, on Windows, the `net472` tests, so you don't need the older .NET runtimes installed. The `net472` tests only run on Windows. To also run the `net6.0`, `net8.0` and `net9.0` tests, as CI does, install the .NET 6, 8 and 9 ASP.NET Core runtimes and set `TestAllTargetFrameworks` to `true` for both the build and the test run. MSBuild reads it from an environment variable or a `-p:` property:
 
 ```shell
 dotnet build -p:TestAllTargetFrameworks=true
@@ -54,7 +54,7 @@ To produce a TRX file and Cobertura report per test module:
 dotnet test --no-build --results-directory .artifacts/test-results --results-directory-layout per-module -- --report-trx --coverage --coverage-output-format cobertura
 ```
 
-CI runs each test target in its own job on its own runtime (.NET 6, 8, 9 and 10), then runs the `net10.0` test binaries again on .NET 11. On Windows, run `pwsh -File .build/Test-BasicPackage.ps1 -PackageDirectory .artifacts/packages` after packing to verify that a .NET Framework 4.8 consumer loads the Basic package's `netstandard2.0` assembly. Keep the output directory limited to one version of the Basic package. The smoke consumer is visible in the solution but is built separately because it needs a freshly packed `.nupkg`.
+CI runs each test target in its own job on its own runtime (.NET 6, 8, 9 and 10, plus .NET Framework on Windows), then runs the `net10.0` test binaries again on .NET 11. Release builds run the same tests, with the .NET Framework tests in a separate Windows job. On Windows, run `pwsh -File .build/Test-BasicPackage.ps1 -PackageDirectory .artifacts/packages` after packing to verify that a .NET Framework 4.8 consumer loads the Basic package's `netstandard2.0` assembly. Keep the output directory limited to one version of the Basic package. The smoke consumer is visible in the solution but is built separately because it needs a freshly packed `.nupkg`.
 
 ## Release workflows
 
