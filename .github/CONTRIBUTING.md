@@ -54,7 +54,7 @@ To produce a TRX file and Cobertura report per test module:
 dotnet test --no-build --results-directory .artifacts/test-results --results-directory-layout per-module -- --report-trx --coverage --coverage-output-format cobertura
 ```
 
-CI runs every test target, then runs the `net10.0` test binaries again on .NET 11. On Windows, run `pwsh -File .build/Test-BasicPackage.ps1 -PackageDirectory .artifacts/packages` after packing to verify that a .NET Framework 4.8 consumer loads the Basic package's `netstandard2.0` assembly. Keep the output directory limited to one version of the Basic package. The smoke consumer is visible in the solution but is built separately because it needs a freshly packed `.nupkg`.
+CI runs each test target in its own job on its own runtime (.NET 6, 8, 9 and 10), then runs the `net10.0` test binaries again on .NET 11. On Windows, run `pwsh -File .build/Test-BasicPackage.ps1 -PackageDirectory .artifacts/packages` after packing to verify that a .NET Framework 4.8 consumer loads the Basic package's `netstandard2.0` assembly. Keep the output directory limited to one version of the Basic package. The smoke consumer is visible in the solution but is built separately because it needs a freshly packed `.nupkg`.
 
 ## Release workflows
 

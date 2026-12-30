@@ -19,7 +19,7 @@ env:
   DOTNET_GENERATE_ASPNET_CERTIFICATE: false
   DOTNET_SKIP_FIRST_TIME_EXPERIENCE: true
   TESTINGPLATFORM_TELEMETRY_OPTOUT: '1'
-  # Run tests for every target framework, not just net10.0 (see test/Directory.Build.targets).
+  # Let dotnet test run the net6.0, net8.0 and net9.0 test builds, not just net10.0 (see test/Directory.Build.targets).
   TestAllTargetFrameworks: 'true'
 
 jobs:
@@ -29,18 +29,30 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
+        # Each shipped target framework is tested on its own runtime; the SDK supplies .NET 10.
+        # Basic and SharedKey run on every target; Certificate runs on net10.0 only.
         include:
+        - runtime: '6'
+          extra-runtimes: '6.0.x'
+          test-framework: 'net6.0'
+          minimum-tests: 104
+        - runtime: '8'
+          extra-runtimes: '8.0.x'
+          test-framework: 'net8.0'
+          minimum-tests: 104
+        - runtime: '9'
+          extra-runtimes: '9.0.x'
+          test-framework: 'net9.0'
+          minimum-tests: 104
         - runtime: '10'
-          # Runtimes for the older test target frameworks; the SDK supplies .NET 10.
-          extra-runtimes: |
-            6.0.x
-            8.0.x
-            9.0.x
-          test-framework: ''
+          extra-runtimes: ''
+          test-framework: 'net10.0'
+          minimum-tests: 116
         # Forward-compatibility check: the net10.0 tests rolled forward onto .NET 11.
         - runtime: '11'
           extra-runtimes: '11.0.x'
           test-framework: 'net10.0'
+          minimum-tests: 116
     steps:
     - name: 'Harden Runner'
       uses: step-security/harden-runner@2729a7c62761011636927c1fdd6ae297c79cf96c # v2.24.1
@@ -73,9 +85,10 @@ jobs:
       env:
         DOTNET_ROLL_FORWARD: ${{ matrix.runtime == '11' && 'LatestMajor' || 'Minor' }}
         TEST_FRAMEWORK: ${{ matrix.test-framework }}
+        MINIMUM_TESTS: ${{ matrix.minimum-tests }}
       run: >
-        dotnet test --no-build --minimum-expected-tests 116
-        ${TEST_FRAMEWORK:+--framework "$TEST_FRAMEWORK"}
+        dotnet test --no-build --minimum-expected-tests "$MINIMUM_TESTS"
+        --framework "$TEST_FRAMEWORK"
         --results-directory .artifacts/test-results --results-directory-layout per-module
         -- --report-trx --coverage --coverage-output-format cobertura
 
