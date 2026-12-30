@@ -8,6 +8,9 @@
     "nugetPackageVersion": {
         "semVer": 2
     },
+    "assemblyVersion": {
+        "precision": "build"
+    },
 
     "cloudBuild": {
         "buildNumber": {
