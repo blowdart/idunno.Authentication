@@ -25,6 +25,8 @@ env:
   DOTNET_GENERATE_ASPNET_CERTIFICATE: false
   DOTNET_CLI_TELEMETRY_OPTOUT: '1'
   TESTINGPLATFORM_TELEMETRY_OPTOUT: '1'
+  # Run tests for every target framework, not just net10.0 (see test/Directory.Build.targets).
+  TestAllTargetFrameworks: 'true'
   OUTPUT_DIRECTORY: .artifacts/packages
   ASSET_DIRECTORY: .artifacts/release-assets
 

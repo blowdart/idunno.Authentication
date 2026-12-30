@@ -18,6 +18,8 @@ env:
   DOTNET_GENERATE_ASPNET_CERTIFICATE: false
   DOTNET_SKIP_FIRST_TIME_EXPERIENCE: true
   TESTINGPLATFORM_TELEMETRY_OPTOUT: '1'
+  # Run tests for every target framework, not just net10.0 (see test/Directory.Build.targets).
+  TestAllTargetFrameworks: 'true'
 
 jobs:
   build:

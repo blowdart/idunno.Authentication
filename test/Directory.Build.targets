@@ -1,0 +1,9 @@
+<Project>
+    <!-- Every target framework is built, but dotnet test only runs net10.0 unless TestAllTargetFrameworks is true,
+         so the .NET 6, 8 and 9 runtimes are only needed when it is. CI sets it.
+         This is a .targets file because xunit.v3 1.1.0 (net6.0) sets IsTestProject in its props. -->
+    <PropertyGroup Condition="'$(TestAllTargetFrameworks)' != 'true' and '$(TargetFramework)' != '' and '$(TargetFramework)' != 'net10.0'">
+        <IsTestProject>false</IsTestProject>
+        <IsTestingPlatformApplication>false</IsTestingPlatformApplication>
+    </PropertyGroup>
+</Project>
